@@ -1,0 +1,36 @@
+name: Alarm emulator acceptance
+on:
+  push:
+    branches: [verify/alarm-emulator-9812c19]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9812c19ea3f09007ba4fb03ed85ad0625e1d3179
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          cache: true
+      - name: Use upstream Gradle distribution on runner
+        run: sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
+      - run: flutter pub get
+      - run: flutter build apk --debug --target-platform android-x64
+      - run: |
+          cd build/app/outputs/flutter-apk
+          sha256sum app-debug.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NonStopPony-x86_64-debug-9812c19
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/SHA256SUMS
+      - run: flutter test --no-pub test/services/android_alarm_schedule_mode_test.dart test/services/alarm_scheduler_service_test.dart test/utils/date_utils_test.dart test/alarm_list_summary_test.dart
