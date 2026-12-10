@@ -22,6 +22,21 @@ jobs:
           cache: true
       - name: Use upstream Gradle distribution on runner
         run: sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
+      - name: Prefer the Google-hosted Maven Central mirror on this runner
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven { url = uri(mirror) }
+              settings.pluginManagement.repositories.gradlePluginPortal()
+              settings.dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.maven { url = uri(mirror) }
+              project.repositories.maven { url = uri(mirror) }
+          }
+          GRADLE
       - run: flutter pub get
       - run: flutter build apk --debug --target-platform android-x64
       - run: |
