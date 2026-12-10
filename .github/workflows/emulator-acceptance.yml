@@ -34,7 +34,7 @@ jobs:
           }
           gradle.beforeProject { project ->
               project.buildscript.repositories.maven { url = uri(mirror) }
-              project.repositories.maven { url = uri(mirror) }
+              if (project.rootProject.name != 'gradle' && project.rootProject.projectDir.name != 'gradle') project.repositories.maven { url = uri(mirror) }
           }
           GRADLE
       - run: flutter pub get
