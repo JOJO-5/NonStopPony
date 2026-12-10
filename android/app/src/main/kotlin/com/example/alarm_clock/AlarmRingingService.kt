@@ -218,7 +218,7 @@ class AlarmRingingService : Service() {
         if (isRinging) return
         isRinging = true
 
-        Log.d(TAG, "Starting alarm ringing: alarmId=$currentAlarmId, title=$currentTitle, ringtoneUri=$currentRingtoneUri")
+        Log.d(TAG, "Starting alarm ringing: alarmId=$currentAlarmId")
 
         // --- MediaPlayer: loop alarm sound ---
         try {
@@ -261,7 +261,7 @@ class AlarmRingingService : Service() {
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "MediaPlayer create failed for URI: $currentRingtoneUri", e)
+            Log.e(TAG, "MediaPlayer create failed: ${e.javaClass.simpleName}")
             // Fallback: try the built-in sound
             try {
                 mediaPlayer = MediaPlayer.create(applicationContext, R.raw.alarm_sound).apply {
@@ -277,9 +277,11 @@ class AlarmRingingService : Service() {
                     start()
                 }
             } catch (e2: Exception) {
-                Log.e(TAG, "MediaPlayer fallback also failed", e2)
+                Log.e(TAG, "MediaPlayer fallback failed: ${e2.javaClass.simpleName}")
             }
         }
+
+        if (mediaPlayer != null) Log.d(TAG, "Player started alarmId=$currentAlarmId")
 
         // --- Vibrator: continuous vibration pattern ---
         initVibrator()

@@ -1,13 +1,10 @@
 package com.example.alarm_clock
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import android.os.Build
 import android.util.Log
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -66,8 +63,6 @@ class BootReceiver : BroadcastReceiver() {
         private const val WEEK_SINGLE = 0
         private const val WEEK_DOUBLE = 1
 
-        // Action matching AlarmReceiver.kt's intent.action check
-        private const val ACTION_ALARM_FIRE = "com.example.alarm_clock.ALARM_FIRE"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -111,9 +106,6 @@ class BootReceiver : BroadcastReceiver() {
         val overrides = readWeekScheduleOverrides(context)
         val (holidaySet, makeupSet) = readHolidaySetsFromDb(context)
 
-        val alarmManager =
-            context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
         for (alarm in alarms) {
             try {
                 val triggerAt = computeNextTrigger(
@@ -127,35 +119,7 @@ class BootReceiver : BroadcastReceiver() {
                 val title = alarm.label?.takeIf { it.isNotBlank() } ?: "战马闹钟"
                 val body = "到达设定时间"
 
-                val pendingIntent = buildAlarmPendingIntent(
-                    context = context,
-                    alarmId = alarm.id,
-                    title = title,
-                    body = body,
-                    ringtoneUri = alarm.ringtone ?: "default",
-                )
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (alarmManager.canScheduleExactAlarms()) {
-                        alarmManager.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent
-                        )
-                    } else {
-                        alarmManager.setAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent
-                        )
-                    }
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent
-                    )
-                } else {
-                    @Suppress("DEPRECATION")
-                    alarmManager.setExact(
-                        AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent
-                    )
-                }
-                Log.d(TAG, "Scheduled alarm ${alarm.id} at $triggerAt via AlarmManager")
+                AlarmScheduler.scheduleExactAlarm(context, alarm.id, triggerAt, title, body, alarm.ringtone ?: "default")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to schedule alarm ${alarm.id}", e)
             }
@@ -479,25 +443,5 @@ class BootReceiver : BroadcastReceiver() {
             date.get(Calendar.MONTH) + 1,
             date.get(Calendar.DAY_OF_MONTH),
         )
-    }
-
-    // ── PendingIntent construction (mirror of native scheduleExactAlarm) ─
-
-    private fun buildAlarmPendingIntent(
-        context: Context,
-        alarmId: Int,
-        title: String,
-        body: String,
-        ringtoneUri: String,
-    ): PendingIntent {
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = ACTION_ALARM_FIRE
-            putExtra("alarmId", alarmId)
-            putExtra("title", title)
-            putExtra("body", body)
-            putExtra("ringtoneUri", ringtoneUri)
-        }
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        return PendingIntent.getBroadcast(context, alarmId, intent, flags)
     }
 }

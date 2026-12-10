@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'alarm_storage_service.dart';
+import 'schedule_storage_service.dart';
 import 'alarm_scheduler_service.dart';
 
 /// Service that reschedules alarms after device reboot.
@@ -25,6 +26,7 @@ class BootReceiverService {
       final alarms = await AlarmStorageService.getAll();
       await AlarmSchedulerService.rescheduleAll(
         alarms.where((a) => a.isEnabled).toList(),
+        overrides: await ScheduleStorageService.getAll(),
       );
     } catch (e) {
       debugPrint('BootReceiverService.rescheduleAlarmsAfterBoot error: $e');
