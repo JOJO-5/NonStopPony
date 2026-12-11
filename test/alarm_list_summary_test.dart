@@ -549,10 +549,22 @@ void main() {
     expect(find.text('继续'), findsOneWidget);
 
     await openTab('设置');
-    expect(find.text('系统授权'), findsOneWidget);
+    expect(find.text('响铃权限'), findsOneWidget);
     await tester.ensureVisible(find.text('精确闹钟权限'));
     await tester.pumpAndSettle();
     expect(find.text('精确闹钟权限').hitTestable(), findsOneWidget);
+    expect(find.text('打开系统应用设置'), findsNothing);
+    await tester.ensureVisible(find.text('响铃排障'));
+    await tester.tap(find.text('响铃排障'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('打开系统应用设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('打开系统应用设置').hitTestable(), findsOneWidget);
+    await tester.ensureVisible(find.text('关于战马闹钟'));
+    await tester.tap(find.text('关于战马闹钟'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('about-logo')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('lock screen keeps separate labelled actions at 200%', (
