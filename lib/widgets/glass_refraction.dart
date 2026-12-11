@@ -8,17 +8,19 @@ class GlassRefraction extends StatefulWidget {
     super.key,
     required this.child,
     this.blurFallback = false,
+    this.shaderAsset = 'shaders/glass_lens.frag',
   });
 
   final Widget child;
   final bool blurFallback;
+  final String shaderAsset;
 
   @override
   State<GlassRefraction> createState() => _GlassRefractionState();
 }
 
 class _GlassRefractionState extends State<GlassRefraction> {
-  static Future<ui.FragmentProgram>? _program;
+  static final _programs = <String, Future<ui.FragmentProgram>>{};
   ui.FragmentShader? _shader;
   ui.ImageFilter? _refraction;
 
@@ -31,9 +33,11 @@ class _GlassRefractionState extends State<GlassRefraction> {
   Future<void> _loadShader() async {
     ui.FragmentShader? candidate;
     try {
-      final program = await (_program ??= ui.FragmentProgram.fromAsset(
-        'shaders/glass_lens.frag',
-      ));
+      final asset = widget.shaderAsset;
+      final program = await _programs.putIfAbsent(
+        asset,
+        () => ui.FragmentProgram.fromAsset(asset),
+      );
       if (!mounted) return;
       candidate = program.fragmentShader();
       final filter = ui.ImageFilter.shader(candidate);

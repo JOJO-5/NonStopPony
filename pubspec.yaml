@@ -97,6 +97,7 @@ flutter:
 
   shaders:
     - shaders/glass_lens.frag
+    - shaders/ice_rim.frag
 
   assets:
     - assets/icon.png

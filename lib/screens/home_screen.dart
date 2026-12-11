@@ -21,6 +21,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  final _icePulses = ValueNotifier(0);
   double _dockFrom = 0;
   double _dockFlowFrom = 0;
   late final _dockMotion = AnimationController(
@@ -60,6 +61,14 @@ class _HomeScreenState extends State<HomeScreen>
     } else {
       _dockMotion.forward(from: 0);
     }
+    _pulseIce();
+  }
+
+  void _pulseIce() {
+    if (!MediaQuery.disableAnimationsOf(context) &&
+        !MediaQuery.highContrastOf(context)) {
+      _icePulses.value++;
+    }
   }
 
   @override
@@ -72,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _icePulses.dispose();
     _dockMotion.dispose();
     super.dispose();
   }
@@ -132,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (!contrast) const IceBackground(),
+          if (!contrast) IceBackground(pulses: _icePulses),
           Scaffold(
             // The alarm list reserves the dock inset at the end of its scroll.
             extendBody: _currentIndex == 0,
@@ -145,12 +155,24 @@ class _HomeScreenState extends State<HomeScreen>
                   surfaceTintColor: Colors.transparent,
                 ),
               ),
-              child: IndexedStack(index: _currentIndex, children: _screens),
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
+                onTap: contrast || MediaQuery.disableAnimationsOf(context)
+                    ? null
+                    : _pulseIce,
+                child: IndexedStack(index: _currentIndex, children: _screens),
+              ),
             ),
             bottomNavigationBar: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(kSpace3, 0, kSpace3, kSpace2),
+                padding: const EdgeInsets.fromLTRB(
+                  kSpace3,
+                  0,
+                  kSpace3,
+                  kSpace2,
+                ),
                 child: DecoratedBox(
                   decoration: bottomDockSurface,
                   child: Material(
@@ -179,7 +201,8 @@ class _HomeScreenState extends State<HomeScreen>
                                         : _dockFlow;
                                     final extension =
                                         cellWidth * 0.23 * flow.abs();
-                                    final width = cellWidth - kSpace1 + extension;
+                                    final width =
+                                        cellWidth - kSpace1 + extension;
                                     final center = (position + 0.5) * cellWidth;
                                     final left =
                                         (center -

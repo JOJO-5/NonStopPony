@@ -489,7 +489,12 @@ void main() {
       of: background,
       matching: find.byType(GlassRefraction),
     );
-    expect(tester.widget<GlassRefraction>(lens).child, isA<CustomPaint>());
+    expect(lens, findsNWidgets(2));
+    for (final widget in tester.widgetList<GlassRefraction>(lens)) {
+      expect(widget.child, isA<CustomPaint>());
+      expect(widget.shaderAsset, 'shaders/ice_rim.frag');
+      expect(widget.blurFallback, isFalse);
+    }
     expect(
       find.descendant(of: lens, matching: find.byType(Text)),
       findsNothing,
@@ -505,6 +510,53 @@ void main() {
       expect(tester.getRect(background), original);
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('a background tap and tab change each run a bounded shimmer', (
+    tester,
+  ) async {
+    await pumpNarrowHome(tester, size: const Size(390, 844));
+    final ice = tester.widget<IceBackground>(find.byType(IceBackground));
+    expect(ice.pulses.value, 0);
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.tapAt(const Offset(335, 660));
+    await tester.pump();
+    expect(ice.pulses.value, 1);
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pump(const Duration(milliseconds: 550));
+    expect(tester.hasRunningAnimations, isFalse);
+
+    await tester.tap(find.widgetWithText(InkWell, '设置').hitTestable());
+    await tester.pump();
+    expect(ice.pulses.value, 2);
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(tester.hasRunningAnimations, isFalse);
+
+    final settings = find.text('响铃排障');
+    await tester.ensureVisible(settings);
+    await tester.pumpAndSettle();
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    expect(find.text('打开系统应用设置'), findsOneWidget);
+    expect(ice.pulses.value, 2);
+  });
+
+  testWidgets('reduced motion leaves the static ice and skips both pulses', (
+    tester,
+  ) async {
+    await pumpNarrowHome(
+      tester,
+      size: const Size(390, 844),
+      reduceMotion: true,
+    );
+    final ice = tester.widget<IceBackground>(find.byType(IceBackground));
+    await tester.tapAt(const Offset(335, 660));
+    await tester.tap(find.widgetWithText(InkWell, '设置').hitTestable());
+    await tester.pumpAndSettle();
+    expect(ice.pulses.value, 0);
+    expect(find.byType(IceBackground), findsOneWidget);
+    expect(find.text('精确闹钟权限'), findsOneWidget);
   });
 
   testWidgets('tab navigation and timing controls remain usable at 200%', (
