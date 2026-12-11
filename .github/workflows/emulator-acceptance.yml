@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f3b2ed84630bd5b75d9fd56f37b432945b0e740e
+          ref: b794dd234b9692dd50430abe215deb5d20d401be
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -40,6 +40,8 @@ jobs:
               if (project.rootProject.name != 'gradle' && project.rootProject.projectDir.name != 'gradle') project.repositories.maven { url = uri(mirror) }
           }
           GRADLE
+      - name: Use the Maven Central mirror for project dependencies on this runner
+        run: sed -i 's@mavenCentral()@maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }@g' android/settings.gradle.kts android/build.gradle.kts
       - run: flutter pub get
       - name: Build release-signed candidate for upgrade testing
         timeout-minutes: 22
