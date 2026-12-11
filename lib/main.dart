@@ -164,9 +164,7 @@ void _checkPendingTimer() {
   }
 }
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-
+Future<void> _initializeTimeZone() async {
   // Initialize timezone database (required by flutter_local_notifications)
   // Must also set local location so tz.local reflects the device timezone,
   // otherwise zonedSchedule will use UTC and alarms won't fire at the right time.
@@ -180,6 +178,11 @@ void main() async {
     debugPrint('Failed to detect device timezone, defaulting to Asia/Shanghai: $e');
     tz.setLocalLocation(tz.getLocation('Asia/Shanghai'));
   }
+}
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await _initializeTimeZone();
 
   // Initialize sqflite_common_ffi for desktop platforms only.
   // On Android/iOS, sqflite uses the native implementation.
@@ -205,33 +208,6 @@ void main() async {
 
   // Request battery optimization exemption (prevents OS from killing alarms)
   await AlarmNotificationService().requestIgnoreBatteryOptimizations();
-
-  // Listen for MethodChannel reschedule requests from AlarmRescheduleWorker
-  // (triggered on boot / on dismiss via WorkManager — no startActivity needed).
-  const bootChannel = MethodChannel('com.example.alarm_clock/boot_receiver');
-  bootChannel.setMethodCallHandler((call) async {
-    if (call.method == 'rescheduleAlarms') {
-      final args = call.arguments;
-      final dismissedAlarmId =
-          args is Map ? args['dismissedAlarmId'] as int? : null;
-      if (dismissedAlarmId != null && dismissedAlarmId >= 0) {
-        // The alarm was dismissed from the native ringing notification. Run the
-        // same bookkeeping as the full-screen dismiss path so a one-shot alarm
-        // is disabled and a repeating one gets its next occurrence scheduled.
-        try {
-          await AlarmSchedulerService.handleDismissed(dismissedAlarmId);
-          debugPrint('Handled dismissed alarm $dismissedAlarmId from native');
-        } catch (e) {
-          debugPrint('Failed to handle dismissed alarm $dismissedAlarmId: $e');
-        }
-      } else {
-        await BootReceiverService.rescheduleAlarmsAfterBoot();
-      }
-      // Signal the native AlarmRescheduleWorker so it doesn't wait out its
-      // full MAX_WAIT_MILLIS timeout.
-      await bootChannel.invokeMethod('rescheduleComplete');
-    }
-  });
 
   // Listen for alarm fire events from native AlarmReceiver/AlarmRingingService.
   // When the native AlarmManager fires, it starts AlarmRingingService and
@@ -287,4 +263,32 @@ void main() async {
       child: const AlarmClockApp(),
     ),
   );
+}
+
+/// Entry point for AlarmRescheduleWorker's short-lived Android engine.
+@pragma('vm:entry-point')
+Future<void> alarmRescheduleMain(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('com.example.alarm_clock/boot_receiver');
+  var succeeded = false;
+  try {
+    final dismissedAlarmId = int.parse(args.single);
+    await _initializeTimeZone();
+    await AlarmStorageService.init(background: true);
+    try {
+      await AlarmNotificationService().init();
+      if (dismissedAlarmId >= 0) {
+        await AlarmSchedulerService.handleDismissed(dismissedAlarmId);
+      } else {
+        await BootReceiverService.rescheduleAlarmsAfterBoot();
+      }
+    } finally {
+      await AlarmStorageService.close();
+    }
+    succeeded = true;
+  } catch (error, stackTrace) {
+    debugPrint('Background alarm reschedule failed: $error\n$stackTrace');
+  } finally {
+    await channel.invokeMethod<void>('rescheduleComplete', succeeded);
+  }
 }

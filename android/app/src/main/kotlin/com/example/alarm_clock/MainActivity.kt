@@ -224,6 +224,7 @@ class MainActivity : FlutterActivity() {
 
         // Alarm scheduler channel: schedule/cancel exact alarms via AlarmManager
         AlarmScheduler.register(flutterEngine, this)
+        AlarmDatabaseOpenGate.register(flutterEngine)
 
         // Timer background channel: schedule/cancel native timer alarms + stop ringing
         MethodChannel(
