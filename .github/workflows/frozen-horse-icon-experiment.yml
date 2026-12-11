@@ -1,8 +1,8 @@
-name: Frozen horse Android launcher icon
+name: Frozen horse full-bleed launcher icon
 
 on:
   push:
-    branches: [experiment/android-frozen-horse-icon]
+    branches: [experiment/android-frozen-horse-bleed]
 
 permissions:
   contents: read
@@ -54,7 +54,7 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
       - uses: actions/upload-artifact@v4
         with:
-          name: NonStopPony-frozen-horse-icon-x86_64
+          name: NonStopPony-frozen-horse-bleed-x86_64
           path: icon-apk/
       - name: Verify the APK and enable the disposable emulator
         run: |
@@ -78,5 +78,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: frozen-horse-android-launcher-evidence
+          name: frozen-horse-bleed-launcher-evidence
           path: icon-evidence/
