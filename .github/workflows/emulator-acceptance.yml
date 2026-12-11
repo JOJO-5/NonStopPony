@@ -1,4 +1,4 @@
-name: Liquid-glass build and Android preview
+name: Long-screen liquid glass independent verification
 on:
   push:
     branches: [verify/watchface-redesign-build]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ac5c9dbc603a05f3c0108ed71a3ea9272d04a02d
+          ref: 82b034ea0fb421a24a46aa751903a617e47a1f60
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -57,9 +57,11 @@ jobs:
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/SHA256SUMS
-      - run: |
-          sudo chmod a+rw /dev/kvm
-          mkdir -p preview
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          persist-credentials: false
+      - run: sudo chmod a+rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
         with:
           api-level: 34
@@ -68,30 +70,11 @@ jobs:
           profile: Nexus 5X
           cores: 4
           ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -no-metrics
+          emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
           disable-animations: true
-          script: |
-            adb install -g build/app/outputs/flutter-apk/app-debug.apk
-            adb shell wm size 720x1280
-            adb shell wm density 320
-            adb shell input keyevent 224
-            adb shell wm dismiss-keyguard
-            adb shell cmd appops set com.example.alarm_clock SCHEDULE_EXACT_ALARM allow
-            adb logcat -c
-            adb shell am start -W -n com.example.alarm_clock/.MainActivity
-            sleep 7
-            adb exec-out screencap -p > preview/01-home.png
-            adb shell uiautomator dump /sdcard/layout.xml
-            adb exec-out cat /sdcard/layout.xml > preview/home.xml
-            grep -q '添加闹钟' preview/home.xml
-            adb logcat -d -v brief flutter:V AndroidRuntime:E '*:S' > preview/renderer.log
-            adb shell input tap 360 1189
-            sleep 2
-            adb exec-out screencap -p > preview/02-tab.png
-            adb shell uiautomator dump /sdcard/layout.xml
-            adb exec-out cat /sdcard/layout.xml > preview/tab.xml
+          script: python3 -u harness/.github/acceptance/long-screen-preview.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: liquid-glass-android-preview
+          name: long-screen-glass-android
           path: preview/
