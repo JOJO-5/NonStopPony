@@ -54,10 +54,10 @@ try:
     for label,name in [('日程','03-schedule'),('计时','04-timer'),('秒表','05-stopwatch'),('设置','06-settings')]:
         tap(label)
         capture(name)
-    for _ in range(8):
+    for _ in range(14):
         if find('已可用 · 系统允许精确排程',1):
             break
-        adb('input','swipe','355','1040','350','430','320')
+        adb('input','swipe','355','875','350','660','620')
     else:
         raise AssertionError('Exact alarm label never showed the actual allowed state')
     capture('07-permission-allowed')
