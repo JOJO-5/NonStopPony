@@ -62,12 +62,15 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
   Future<void> _loadHolidays() async {
     final request = ++_holidayRequest;
     try {
-      final holidays = await HolidayService.getMonthHolidays(widget.year, widget.month);
+      final holidays = await HolidayService.getMonthHolidays(
+        widget.year,
+        widget.month,
+      );
       if (mounted && request == _holidayRequest) {
         setState(() {
           _holidayMap = {
             for (final h in holidays)
-              h.date.toIso8601String().substring(0, 10): h
+              h.date.toIso8601String().substring(0, 10): h,
           };
         });
       }
@@ -98,10 +101,9 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
   Widget _buildDayHeader() {
     const labels = ['一', '二', '三', '四', '五', '六', '日'];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(
         children: [
-          const SizedBox(width: 100),
           ...labels.map((label) {
             final isWeekend = label == '六' || label == '日';
             return Expanded(
@@ -146,75 +148,63 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: GestureDetector(
-        onTap: () => _showWeekTypeSheet(context, week.weekOfMonth, weekType, week.days.first),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-          decoration: BoxDecoration(
-            color: kBrandSurface,
-            borderRadius: BorderRadius.circular(kRadiusMd),
-            border: Border.all(color: kBrandOutlineVariant, width: 0.5),
-            boxShadow: kShadowSoft,
+      child: Material(
+        color: kBrandSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kRadiusMd),
+          side: const BorderSide(color: kBrandOutlineVariant),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(kRadiusMd),
+          onTap: () => _showWeekTypeSheet(
+            context,
+            week.weekOfMonth,
+            weekType,
+            week.days.first,
           ),
-          child: Row(
-            children: [
-              // Week label + badge column
-              SizedBox(
-                width: 88,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: kSpace2,
+                  runSpacing: kSpace1,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       '第${week.weekOfMonth}周',
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: kBrandTextPrimary,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: badgeColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            badgeText,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: badgeColor,
-                            ),
-                          ),
-                        ),
-                        if (hasOverride) ...[
-                          const SizedBox(width: 4),
-                          const Text(
-                            '(手动)',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: kBrandTextSecondary,
-                            ),
-                          ),
-                        ],
-                      ],
+                    Text(
+                      badgeText,
+                      style: TextStyle(
+                        color: badgeColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (hasOverride) const Text('(手动)'),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: kBrandCopperDeep,
                     ),
                   ],
                 ),
-              ),
-              // Day cells
-              ...week.days.map((day) {
-                return Expanded(
-                  child: _buildDayCell(day, isSingle),
-                );
-              }),
-            ],
+                const Divider(height: kSpace4, color: kBrandOutlineVariant),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final day in week.days)
+                      Expanded(child: _buildDayCell(day, isSingle)),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -235,8 +225,10 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
     final isWorkday = holiday?.isWorkday ?? false;
 
     // Determine if weekend day should be dimmed (off)
-    final isOff = isWeekend &&
-        ((isSunday && !isWorkday) || (isSaturday && !isSingleWeek && !isWorkday));
+    final isOff =
+        isWeekend &&
+        ((isSunday && !isWorkday) ||
+            (isSaturday && !isSingleWeek && !isWorkday));
 
     // Background color logic
     Color? bgColor;
@@ -244,7 +236,7 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
     String? marker; // Small text like "休" or "班"
 
     if (!isCurrentMonth) {
-      textColor = kBrandOutlineVariant;
+      textColor = kBrandTextMuted;
       marker = null;
     } else if (isHoliday) {
       // Statutory holiday — green background
@@ -257,7 +249,7 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
       textColor = _orange;
       marker = '班';
     } else if (isOff) {
-      textColor = kBrandOutline;
+      textColor = kBrandTextSecondary;
       marker = null;
     } else if (isWeekend && isCurrentMonth) {
       textColor = _orange;
@@ -272,22 +264,22 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: isToday ? 28 : null,
-            height: isToday ? 28 : null,
+            constraints: const BoxConstraints(minHeight: 28),
             decoration: isToday
                 ? BoxDecoration(
                     color: _orange,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(kRadiusSm),
                   )
                 : (bgColor != null
-                    ? BoxDecoration(
-                        color: bgColor,
-                        borderRadius: BorderRadius.circular(6),
-                      )
-                    : null),
+                      ? BoxDecoration(
+                          color: bgColor,
+                          borderRadius: BorderRadius.circular(6),
+                        )
+                      : null),
             child: Center(
               child: Text(
                 '${day.day}',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
@@ -323,18 +315,35 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
   ) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: kBrandSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(kRadiusXl)),
-      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return _WeekTypeSheet(
-          year: widget.year,
-          month: widget.month,
-          weekOfMonth: weekOfMonth,
-          rowMonday: rowMonday,
-          currentType: currentType,
-          provider: widget.provider,
+        const rim = BorderRadius.vertical(top: Radius.circular(kRadiusXl));
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFF6FCFF), Color(0xFFE0F3F0)],
+            ),
+            borderRadius: rim,
+            border: Border.all(color: const Color(0xFFB4D4DE)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: _WeekTypeSheet(
+              year: widget.year,
+              month: widget.month,
+              weekOfMonth: weekOfMonth,
+              rowMonday: rowMonday,
+              currentType: currentType,
+              provider: widget.provider,
+            ),
+          ),
         );
       },
     );
@@ -362,10 +371,7 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
       if (!hasMonthDay && weekIndex > 1) break;
       if (weekIndex > 6) break;
 
-      weeks.add(_WeekData(
-        weekOfMonth: weekIndex,
-        days: days,
-      ));
+      weeks.add(_WeekData(weekOfMonth: weekIndex, days: days));
       weekStart = weekStart.add(const Duration(days: 7));
       weekIndex++;
     }
@@ -407,7 +413,7 @@ class _WeekTypeSheet extends StatelessWidget {
     final autoType = alarm_utils.autoWeekType(rowMonday);
     final hasOverride = provider.hasOverrideForWeek(year, month, weekOfMonth);
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -435,18 +441,12 @@ class _WeekTypeSheet extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '自动类型：${alarm_utils.weekTypeLabel(autoType)}',
-            style: const TextStyle(
-              fontSize: 13,
-              color: kBrandTextSecondary,
-            ),
+            style: const TextStyle(fontSize: 13, color: kBrandTextSecondary),
           ),
           const SizedBox(height: 4),
           const Text(
             '切换后，后续周将自动联动调整',
-            style: TextStyle(
-              fontSize: 12,
-              color: kBrandCopperDeep,
-            ),
+            style: TextStyle(fontSize: 12, color: kBrandCopperDeep),
           ),
           const SizedBox(height: 20),
           _buildOption(
@@ -491,9 +491,7 @@ class _WeekTypeSheet extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected ? color.withValues(alpha: 0.1) : kBrandSurfaceAlt,
           borderRadius: BorderRadius.circular(12),
-          border: isSelected
-              ? Border.all(color: color, width: 1.5)
-              : null,
+          border: isSelected ? Border.all(color: color, width: 1.5) : null,
         ),
         child: Row(
           children: [
@@ -564,8 +562,13 @@ class _WeekTypeSheet extends StatelessWidget {
   }
 
   Future<void> _selectType(BuildContext context, WeekType type) async {
-    await provider.setOverride(year, month, weekOfMonth, type,
-        weekIndex: alarm_utils.weekNumber(rowMonday));
+    await provider.setOverride(
+      year,
+      month,
+      weekOfMonth,
+      type,
+      weekIndex: alarm_utils.weekNumber(rowMonday),
+    );
     if (context.mounted) Navigator.of(context).pop();
   }
 

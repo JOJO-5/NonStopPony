@@ -12,9 +12,13 @@ import 'package:alarm_clock/providers/stopwatch_provider.dart';
 import 'package:alarm_clock/providers/timer_provider.dart';
 import 'package:alarm_clock/screens/add_edit_alarm_screen.dart';
 import 'package:alarm_clock/screens/alarm_list_screen.dart';
+import 'package:alarm_clock/screens/alarm_fullscreen_screen.dart';
 import 'package:alarm_clock/screens/home_screen.dart';
 import 'package:alarm_clock/widgets/alarm_tile.dart';
 import 'package:alarm_clock/widgets/repeat_picker.dart';
+import 'package:alarm_clock/widgets/dial_interface.dart';
+import 'package:alarm_clock/widgets/glass_selection.dart';
+import 'package:alarm_clock/widgets/tasks/math_challenge.dart';
 
 AlarmInfo makeAlarm({int id = 1, int hour = 7, int minute = 30}) =>
     AlarmInfo.create(
@@ -34,6 +38,7 @@ DateTime upcoming(int hour, int minute) {
 class FakeAlarmProvider extends AlarmProvider {
   List<AlarmInfo> value = [];
   AlarmInfo? updated;
+  int? toggledId;
   Future<DateTime?> Function(AlarmInfo alarm)? resolve;
 
   @override
@@ -46,8 +51,19 @@ class FakeAlarmProvider extends AlarmProvider {
   Future<void> loadAlarms() async {}
 
   @override
+  Future<void> addAlarm(AlarmInfo alarm) async {
+    value.add(alarm.copyWith(id: value.length + 1));
+    notifyListeners();
+  }
+
+  @override
   Future<void> updateAlarm(AlarmInfo alarm) async {
     updated = alarm;
+  }
+
+  @override
+  Future<void> toggleAlarm(int id) async {
+    toggledId = id;
   }
 
   @override
@@ -146,21 +162,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('暂时无法获取下次响铃时间'), findsOneWidget);
 
-    provider.value = [];
     provider.resolve = null;
     provider.notifyListeners();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('暂无待响铃闹钟'), findsOneWidget);
+
+    provider.value = [];
+    provider.notifyListeners();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('还没有闹钟'), findsOneWidget);
   });
 
   Future<void> pumpNarrowHome(
     WidgetTester tester, {
     double textScale = 1,
+    bool reduceMotion = false,
+    bool highContrast = false,
+    Size size = const Size(360, 640),
     NavigatorObserver? observer,
     FakeAlarmProvider? provider,
   }) async {
     tester.view.devicePixelRatio = 3;
-    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.physicalSize = size * 3;
     tester.view.padding = const FakeViewPadding(top: 72, bottom: 72);
     tester.view.viewPadding = tester.view.padding;
     addTearDown(tester.view.reset);
@@ -179,9 +202,11 @@ void main() {
         ],
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: reduceMotion,
+              highContrast: highContrast,
+            ),
             child: child!,
           ),
           navigatorObservers: [if (observer != null) observer],
@@ -197,70 +222,312 @@ void main() {
   ) async {
     await pumpNarrowHome(tester);
     expect(find.text('还没有闹钟'), findsOneWidget);
-    expect(find.text('暂无待响铃闹钟'), findsOneWidget);
+    expect(find.text('添加闹钟').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('200% text keeps the empty-state add button visible and usable', (
+    tester,
+  ) async {
+    final observer = _PushObserver();
+    await pumpNarrowHome(tester, textScale: 2, observer: observer);
+    final title = tester.element(find.text('战马闹钟'));
+    expect(MediaQuery.textScalerOf(title).scale(23), 46);
+    expect(tester.takeException(), isNull);
+
+    final add = find.text('添加闹钟');
+    expect(add.hitTestable(), findsOneWidget);
+    final beforeTap = observer.pushes;
+    await tester.tap(add);
+    expect(observer.pushes, beforeTap + 1);
+  });
+
+  FakeAlarmProvider previewAlarms() => FakeAlarmProvider()
+    ..value = [
+      makeAlarm(
+        hour: 7,
+        minute: 0,
+      ).copyWith(label: '工作日起床', repeatType: RepeatType.weekdays),
+      makeAlarm(id: 2, hour: 8, minute: 30).copyWith(
+        label: '周末起床',
+        repeatType: RepeatType.weekends,
+        isEnabled: false,
+      ),
+    ]
+    ..resolve = (_) async => upcoming(7, 0);
+
+  testWidgets('390 × 844 dp shows the next ring, both alarms and add', (
+    tester,
+  ) async {
+    final alarms = previewAlarms();
+    await pumpNarrowHome(tester, size: const Size(390, 844), provider: alarms);
+    final summary = find.text('下一次响铃');
+    final active = find.text('工作日起床');
+    final inactive = find.text('周末起床');
+    expect(find.text('07:00'), findsNWidgets(2));
+    expect(find.text('添加闹钟').hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(summary).dy,
+      lessThan(tester.getTopLeft(active).dy),
+    );
+    expect(active.hitTestable(), findsOneWidget);
+    expect(inactive.hitTestable(), findsOneWidget);
+    final activeSwitch = find.descendant(
+      of: find.byType(AlarmTile).first,
+      matching: find.byType(Switch),
+    );
+    expect(tester.getSize(activeSwitch).height, greaterThanOrEqualTo(48));
+    await tester.tap(activeSwitch);
+    expect(alarms.toggledId, 1);
+    expect(find.byType(AddEditAlarmScreen), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    '200% text keeps the empty-state add button reachable by scrolling',
+    'saving an alarm keeps the confirmation outside the dock filter',
     (tester) async {
-      final observer = _PushObserver();
-      await pumpNarrowHome(tester, textScale: 2, observer: observer);
-      final title = tester.element(find.text('战马闹钟'));
-      expect(MediaQuery.textScalerOf(title).scale(23), 46);
-      expect(tester.takeException(), isNull);
-
-      final emptyState = find.ancestor(
-        of: find.text('还没有闹钟'),
-        matching: find.byType(Scrollable),
+      final provider = FakeAlarmProvider();
+      await pumpNarrowHome(
+        tester,
+        size: const Size(390, 844),
+        provider: provider,
       );
-      final add = find.descendant(of: emptyState, matching: find.text('添加闹钟'));
-      final position = tester.state<ScrollableState>(emptyState).position;
-      expect(position.maxScrollExtent, greaterThan(0));
-      await tester.drag(emptyState, Offset(0, -position.maxScrollExtent - 40));
+      await tester.tap(find.text('添加闹钟'));
       await tester.pumpAndSettle();
-      expect(add.hitTestable(), findsOneWidget);
-      final beforeTap = observer.pushes;
-      await tester.tap(add);
-      expect(observer.pushes, beforeTap + 1);
+      final save = find.text('保存');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(provider.alarms, hasLength(1));
+      final confirmation = find.text('闹钟已保存');
+      expect(confirmation.hitTestable(), findsOneWidget);
+      final selection = find.byType(GlassSelection);
+      final filter = find.descendant(
+        of: selection,
+        matching: find.byType(ImageFiltered),
+      );
+      expect(filter, findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(
+        find.descendant(of: filter, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: filter, matching: find.byType(Icon)),
+        findsNothing,
+      );
+
+      final initialPosition = tester.getCenter(selection);
+      expect(
+        tester.getBottomLeft(confirmation).dy,
+        lessThanOrEqualTo(tester.getTopLeft(selection).dy),
+      );
+      await tester.tap(find.text('计时').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('倒计时'), findsOneWidget);
+      expect(confirmation.hitTestable(), findsOneWidget);
+      expect(tester.getCenter(selection).dx, greaterThan(initialPosition.dx));
+      expect(tester.takeException(), isNull);
     },
   );
-  testWidgets('360 dp edit page wraps the weekdays and preserves selection', (
+
+  testWidgets(
+    '360 dp at 200% can scroll the last alarm above the opaque dock',
+    (tester) async {
+      await pumpNarrowHome(
+        tester,
+        textScale: 2,
+        reduceMotion: true,
+        highContrast: true,
+        provider: previewAlarms(),
+      );
+      expect(find.text('添加闹钟').hitTestable(), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(GlassSelection),
+          matching: find.byType(ImageFiltered),
+        ),
+        findsNothing,
+      );
+      final list = find.descendant(
+        of: find.byType(AlarmListScreen),
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(list).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final lastAlarm = find.text('周末起床');
+      final dock = find.ancestor(
+        of: find.text('秒表'),
+        matching: find.byType(SafeArea),
+      );
+      expect(lastAlarm.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomLeft(lastAlarm).dy,
+        lessThan(tester.getTopLeft(dock).dy),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  for (final scale in [1.5, 2.0]) {
+    testWidgets(
+      '360 dp edit page at ${(scale * 100).round()}% wraps weekdays and preserves selection',
+      (tester) async {
+        final provider = FakeAlarmProvider()..value = [makeAlarm()];
+        await pumpNarrowHome(tester, textScale: scale, provider: provider);
+        await tester.ensureVisible(find.byType(AlarmTile));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(AlarmTile));
+        await tester.pumpAndSettle();
+        expect(find.byType(AddEditAlarmScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        final picker = find.byType(RepeatPicker);
+        final workdays = find.descendant(
+          of: picker,
+          matching: find.text('工作日'),
+        );
+        final monday = find.descendant(of: picker, matching: find.text('一'));
+        final sunday = find.descendant(of: picker, matching: find.text('日'));
+        await tester.ensureVisible(workdays);
+        await tester.pumpAndSettle();
+        await tester.tap(workdays);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(sunday).dy,
+          greaterThan(tester.getTopLeft(monday).dy),
+        );
+
+        await tester.ensureVisible(sunday);
+        await tester.pumpAndSettle();
+        expect(sunday.hitTestable(), findsOneWidget);
+        await tester.tap(sunday);
+        await tester.pumpAndSettle();
+        final save = find.text('保存');
+        await tester.ensureVisible(save);
+        await tester.pumpAndSettle();
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+
+        expect(provider.updated?.weekdays, [1, 2, 3, 4, 5, 7]);
+        expect(provider.updated?.repeatType, RepeatType.custom);
+        expect(provider.updated?.id, 1);
+      },
+    );
+  }
+
+  testWidgets('tab navigation and timing controls remain usable at 200%', (
     tester,
   ) async {
-    final provider = FakeAlarmProvider()..value = [makeAlarm()];
-    await pumpNarrowHome(tester, provider: provider);
-    await tester.tap(find.byType(AlarmTile));
+    await pumpNarrowHome(tester, textScale: 2, reduceMotion: true);
+
+    Future<void> openTab(String label) async {
+      final tab = find.text(label).hitTestable();
+      expect(tab, findsOneWidget);
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    // The selected capsule responds immediately under reduced motion.
+    expect(
+      tester
+          .widgetList<AnimatedAlign>(
+            find.descendant(
+              of: find.byType(HomeScreen),
+              matching: find.byType(AnimatedAlign),
+            ),
+          )
+          .any((widget) => widget.duration == Duration.zero),
+      isTrue,
+    );
+    await openTab('日程');
+    expect(find.text('工作与休息'), findsOneWidget);
+    await tester.tap(find.byTooltip('下个月'));
     await tester.pumpAndSettle();
-    expect(find.byType(AddEditAlarmScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    final picker = find.byType(RepeatPicker);
-    final workdays = find.descendant(of: picker, matching: find.text('工作日'));
-    final monday = find.descendant(of: picker, matching: find.text('一'));
-    final sunday = find.descendant(of: picker, matching: find.text('日'));
-    await tester.ensureVisible(workdays);
+    await openTab('计时');
+    final preset = find.text('1分钟');
+    await tester.ensureVisible(preset);
     await tester.pumpAndSettle();
-    await tester.tap(workdays);
+    await tester.tap(preset);
     await tester.pumpAndSettle();
-    expect(
-      tester.getTopLeft(sunday).dy,
-      greaterThan(tester.getTopLeft(monday).dy),
+    expect(find.text('00:01:00'), findsOneWidget);
+
+    await openTab('秒表');
+    expect(find.byType(DialPlate), findsOneWidget);
+    await tester.tap(find.text('开始'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('计次').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('停止'));
+    await tester.pumpAndSettle();
+    expect(find.text('继续'), findsOneWidget);
+
+    await openTab('设置');
+    expect(find.text('系统授权'), findsOneWidget);
+    await tester.ensureVisible(find.text('精确闹钟权限'));
+    await tester.pumpAndSettle();
+    expect(find.text('精确闹钟权限').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('lock screen keeps separate labelled actions at 200%', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(1080, 1920);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(2),
+            disableAnimations: true,
+          ),
+          child: child!,
+        ),
+        home: const AlarmFullScreenScreen(alarmId: 1, label: '工作日早起闹钟'),
+      ),
     );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    final snooze = find.widgetWithText(DialAction, '稍后提醒');
+    final stop = find.widgetWithText(DialAction, '关闭闹钟');
+    await tester.ensureVisible(snooze);
+    expect(snooze.hitTestable(), findsOneWidget);
+    await tester.ensureVisible(stop);
+    expect(stop.hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(stop).dy,
+      greaterThan(tester.getTopLeft(snooze).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('math dismissal still requires three correct answers', (
+    tester,
+  ) async {
+    var dismissals = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: MathChallenge(onSolved: () => dismissals++)),
+      ),
+    );
+    final question = RegExp(r'(\d+) \+ (\d+) = \?');
+    final field = find.byType(TextField);
+    await tester.enterText(field, '0');
+    await tester.pump();
+    expect(dismissals, 0);
 
-    await tester.ensureVisible(sunday);
-    await tester.pumpAndSettle();
-    expect(sunday.hitTestable(), findsOneWidget);
-    await tester.tap(sunday);
-    await tester.pumpAndSettle();
-    final save = find.text('保存');
-    await tester.ensureVisible(save);
-    await tester.pumpAndSettle();
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-
-    expect(provider.updated?.weekdays, [1, 2, 3, 4, 5, 7]);
-    expect(provider.updated?.repeatType, RepeatType.custom);
-    expect(provider.updated?.id, 1);
+    for (var solved = 0; solved < 3; solved++) {
+      final data = tester.widget<Text>(find.textContaining(question)).data!;
+      final match = question.firstMatch(data)!;
+      final answer = int.parse(match.group(1)!) + int.parse(match.group(2)!);
+      await tester.enterText(field, '$answer');
+      await tester.pump();
+      expect(dismissals, solved == 2 ? 1 : 0);
+    }
   });
 }

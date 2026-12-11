@@ -14,21 +14,21 @@ import 'services/alarm_notification_service.dart';
 const kAppVersion = 'v2.0.8';
 
 // Core brand colors
-const kBrandCopper = Color(0xFFD4794A);
-const kBrandCopperDeep = Color(0xFFB85E32);
-const kBrandBrown = Color(0xFF2D1B0E);
-const kBrandWarmBg = Color(0xFFF9F5F0);
-const kBrandSurface = Color(0xFFFFFFFF);
-const kBrandSurfaceAlt = Color(0xFFF3EFEA);
-const kBrandTextPrimary = Color(0xFF2D1B0E);
-const kBrandTextSecondary = Color(0xFF8E7B6A);
-const kBrandTextMuted = Color(0xFF6B594B);
-const kBrandCopperAction = Color(0xFF9E4827);
-const kBrandOutline = Color(0xFFD4C8B8);
-const kBrandOutlineVariant = Color(0xFFEAE0D5);
+const kBrandCopper = Color(0xFF226D79);
+const kBrandCopperDeep = Color(0xFF115560);
+const kBrandBrown = Color(0xFF132D38);
+const kBrandWarmBg = Color(0xFFF1F7F8);
+const kBrandSurface = Color(0xFFFCFEFF);
+const kBrandSurfaceAlt = Color(0xFFE7F0F3);
+const kBrandTextPrimary = Color(0xFF132D38);
+const kBrandTextSecondary = Color(0xFF3B5661);
+const kBrandTextMuted = Color(0xFF4B6471);
+const kBrandCopperAction = Color(0xFF166472);
+const kBrandOutline = Color(0xFFABC4CC);
+const kBrandOutlineVariant = Color(0xFFD7E6EA);
 
 // Semantic
-const kSemanticSuccess = Color(0xFF4CAF50);
+const kSemanticSuccess = Color(0xFF377050);
 const kSemanticError = Color(0xFFE85A5A);
 const kSemanticWarning = Color(0xFFF59E0B);
 
@@ -50,37 +50,37 @@ const kRadiusLg = 20.0;
 const kRadiusXl = 24.0;
 const kRadiusPill = 999.0;
 
-// ── Sunrise gradients — the warm identity of the product ──────────────────
+// ── Sunrise gradients — cool luminous surfaces ──────────────────
 const kSunriseGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFFCE6D2), Color(0xFFF5C39C)],
+  colors: [Color(0xFFE7FAFF), Color(0xFFCDEEE7)],
 );
 const kSunriseGradientSoft = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
-  colors: [Color(0xFFFFF4EA), kBrandWarmBg],
+  colors: [Color(0xFFF9FDFF), kBrandWarmBg],
 );
 const kCopperGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFB65C30), Color(0xFF963F20)],
+  colors: [Color(0xFF2D7D89), Color(0xFF155B6D)],
 );
 const kCopperGradientSoft = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFFBE7D8), Color(0xFFF6D3B6)],
+  colors: [Color(0xFFEFFFFF), Color(0xFFD3EEE9)],
 );
 
 // ── Elevation — soft, warm-tinted shadows (never pure black) ──────────────
 const kShadowSoft = <BoxShadow>[
-  BoxShadow(color: Color(0x122D1B0E), blurRadius: 16, offset: Offset(0, 5)),
+  BoxShadow(color: Color(0x12132D38), blurRadius: 16, offset: Offset(0, 5)),
 ];
 const kShadowRaised = <BoxShadow>[
-  BoxShadow(color: Color(0x1F2D1B0E), blurRadius: 26, offset: Offset(0, 10)),
+  BoxShadow(color: Color(0x1F132D38), blurRadius: 26, offset: Offset(0, 10)),
 ];
 const kShadowGlow = <BoxShadow>[
-  BoxShadow(color: Color(0x33D4794A), blurRadius: 24, offset: Offset(0, 8)),
+  BoxShadow(color: Color(0x33257084), blurRadius: 24, offset: Offset(0, 8)),
 ];
 
 // ── Motion — one rhythm across the whole app ──────────────────────────────
@@ -105,13 +105,13 @@ class AlarmClockApp extends StatelessWidget {
       brightness: Brightness.light,
       primary: kBrandCopper,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFFFEDE0),
+      primaryContainer: const Color(0xFFE1F2F5),
       onPrimaryContainer: kBrandCopperDeep,
-      secondary: const Color(0xFF8E7B6A),
+      secondary: const Color(0xFF3B5661),
       onSecondary: Colors.white,
       surface: kBrandSurface,
       surfaceContainerLowest: kBrandWarmBg,
-      surfaceContainerLow: const Color(0xFFF3EFEA),
+      surfaceContainerLow: const Color(0xFFE7F0F3),
       onSurface: kBrandTextPrimary,
       onSurfaceVariant: kBrandTextSecondary,
       outline: kBrandOutline,
@@ -192,7 +192,7 @@ class AlarmClockApp extends StatelessWidget {
         ),
         bottomNavigationBarTheme: BottomNavigationBarThemeData(
           selectedItemColor: kBrandCopperAction,
-          unselectedItemColor: const Color(0xFFB8A898),
+          unselectedItemColor: const Color(0xFF566F7B),
           type: BottomNavigationBarType.fixed,
           backgroundColor: kBrandSurface,
           elevation: 1,

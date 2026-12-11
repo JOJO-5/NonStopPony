@@ -62,7 +62,9 @@ class _TimerPickerState extends State<TimerPicker> {
   }
 
   void _emit() {
-    widget.onChanged(Duration(hours: _hours, minutes: _minutes, seconds: _seconds));
+    widget.onChanged(
+      Duration(hours: _hours, minutes: _minutes, seconds: _seconds),
+    );
   }
 
   @override
@@ -80,26 +82,41 @@ class _TimerPickerState extends State<TimerPicker> {
       ),
       child: Row(
         children: [
-          Expanded(child: _Wheel(
-            controller: _hourController,
-            itemCount: 100,
-            label: (i) => i.toString().padLeft(2, '0'),
-            onChanged: (i) { _hours = i; _emit(); },
-          )),
+          Expanded(
+            child: _Wheel(
+              controller: _hourController,
+              itemCount: 100,
+              label: (i) => i.toString().padLeft(2, '0'),
+              onChanged: (i) {
+                _hours = i;
+                _emit();
+              },
+            ),
+          ),
           _Colon(),
-          Expanded(child: _Wheel(
-            controller: _minuteController,
-            itemCount: 60,
-            label: (i) => i.toString().padLeft(2, '0'),
-            onChanged: (i) { _minutes = i; _emit(); },
-          )),
+          Expanded(
+            child: _Wheel(
+              controller: _minuteController,
+              itemCount: 60,
+              label: (i) => i.toString().padLeft(2, '0'),
+              onChanged: (i) {
+                _minutes = i;
+                _emit();
+              },
+            ),
+          ),
           _Colon(),
-          Expanded(child: _Wheel(
-            controller: _secondController,
-            itemCount: 60,
-            label: (i) => i.toString().padLeft(2, '0'),
-            onChanged: (i) { _seconds = i; _emit(); },
-          )),
+          Expanded(
+            child: _Wheel(
+              controller: _secondController,
+              itemCount: 60,
+              label: (i) => i.toString().padLeft(2, '0'),
+              onChanged: (i) {
+                _seconds = i;
+                _emit();
+              },
+            ),
+          ),
         ],
       ),
     );
@@ -143,7 +160,7 @@ class _Wheel extends StatelessWidget {
       onNotification: (_) => true,
       child: CupertinoPicker(
         scrollController: controller,
-        itemExtent: 44,
+        itemExtent: MediaQuery.textScalerOf(context).scale(22) * 1.2 + 16,
         diameterRatio: 1.2,
         squeeze: 1.0,
         useMagnifier: true,
@@ -162,6 +179,7 @@ class _Wheel extends StatelessWidget {
                 fontSize: 22,
                 fontWeight: FontWeight.w400,
                 color: kBrandTextPrimary,
+                fontFamily: 'monospace',
                 letterSpacing: -0.5,
               ),
             ),

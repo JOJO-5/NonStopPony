@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/schedule_provider.dart';
 import '../widgets/week_schedule_calendar.dart';
+import '../widgets/dial_interface.dart';
 import '../app.dart';
 
 /// Schedule screen showing a monthly calendar with 单休/双休 week types.
@@ -47,34 +48,36 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _scaffoldBg,
-      appBar: AppBar(
-        title: const Text('日程'),
-        backgroundColor: _scaffoldBg,
-        elevation: 0,
-      ),
       body: Consumer<ScheduleProvider>(
         builder: (context, provider, _) {
           if (!provider.loaded) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          return Column(
-            children: [
-              _buildMonthNavigation(),
-              const SizedBox(height: 16),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: WeekScheduleCalendar(
-                    year: _currentYear,
-                    month: _currentMonth,
-                    provider: provider,
+          return SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: kSpace4),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    kSpace5,
+                    kSpace3,
+                    kSpace5,
+                    kSpace3,
                   ),
+                  child: DialHeading('工作与休息', detail: '日程'),
                 ),
-              ),
-              _buildLegend(),
-              const SizedBox(height: 16),
-            ],
+                _buildMonthNavigation(),
+                const SizedBox(height: kSpace4),
+                WeekScheduleCalendar(
+                  year: _currentYear,
+                  month: _currentMonth,
+                  provider: provider,
+                ),
+                const SizedBox(height: kSpace3),
+                _buildLegend(),
+              ],
+            ),
           );
         },
       ),
@@ -84,30 +87,30 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget _buildMonthNavigation() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          IconButton(
-            onPressed: _goToPreviousMonth,
-            icon: const Icon(Icons.chevron_left, size: 28),
-            color: kBrandTextPrimary,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '$_currentYear年$_currentMonth月',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: kBrandTextPrimary,
+      child: DialPlate(
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: '上个月',
+              onPressed: _goToPreviousMonth,
+              icon: const Icon(Icons.chevron_left, size: 28),
+              color: kDialLight,
             ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            onPressed: _goToNextMonth,
-            icon: const Icon(Icons.chevron_right, size: 28),
-            color: kBrandTextPrimary,
-          ),
-        ],
+            Expanded(
+              child: DialReadout(
+                '$_currentYear年$_currentMonth月',
+                size: 23,
+                alignment: TextAlign.center,
+              ),
+            ),
+            IconButton(
+              tooltip: '下个月',
+              onPressed: _goToNextMonth,
+              icon: const Icon(Icons.chevron_right, size: 28),
+              color: kDialLight,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -131,10 +134,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             const SizedBox(height: 8),
             const Text(
               '点击周行可切换单休/双休类型',
-              style: TextStyle(
-                fontSize: 12,
-                color: kBrandTextSecondary,
-              ),
+              style: TextStyle(fontSize: 12, color: kBrandTextSecondary),
             ),
           ],
         ),
@@ -149,17 +149,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: kBrandTextSecondary,
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: kBrandTextSecondary),
           ),
         ),
       ],

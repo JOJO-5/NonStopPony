@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,12 +5,9 @@ import 'package:provider/provider.dart';
 import '../providers/timer_provider.dart';
 import '../widgets/timer_picker.dart';
 import '../widgets/timer_presets.dart';
+import '../widgets/dial_interface.dart';
 import 'timer_fullscreen_screen.dart';
 import '../app.dart';
-
-const Color _kAccent = kBrandCopper;
-const Color _kBg = kBrandWarmBg;
-const Color _kText = kBrandTextPrimary;
 
 class TimerScreen extends StatefulWidget {
   const TimerScreen({super.key});
@@ -21,26 +16,19 @@ class TimerScreen extends StatefulWidget {
   State<TimerScreen> createState() => _TimerScreenState();
 }
 
-class _TimerScreenState extends State<TimerScreen>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
+class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   Duration _pickedDuration = const Duration(minutes: 5);
-  late AnimationController _finishController;
   bool _hasPlayedFinishSound = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _finishController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _finishController.dispose();
     super.dispose();
   }
 
@@ -70,21 +58,41 @@ class _TimerScreenState extends State<TimerScreen>
       final dismissed = await TimerFullScreenScreen.push(context);
       if (dismissed && mounted && provider.state == TimerState.finished) {
         _hasPlayedFinishSound = false;
-        _finishController.reset();
         provider.reset();
       } else if (dismissed && mounted) {
         _hasPlayedFinishSound = false;
-        _finishController.reset();
       }
     }
   }
 
-  // ── Idle state ──────────────────────────────────────────────
-
   Widget _buildIdle(TimerProvider provider) {
+    final minutes = _pickedDuration.inMinutes
+        .remainder(60)
+        .toString()
+        .padLeft(2, '0');
+    final seconds = _pickedDuration.inSeconds
+        .remainder(60)
+        .toString()
+        .padLeft(2, '0');
+    final hours = _pickedDuration.inHours.toString().padLeft(2, '0');
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Spacer(),
+        DialPlate(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '设定时长',
+                style: TextStyle(color: kDialMark, fontWeight: FontWeight.w700),
+              ),
+              DialReadout('$hours:$minutes:$seconds', size: 34),
+              const SizedBox(height: kSpace3),
+              const Text('小时 / 分钟 / 秒', style: TextStyle(color: kDialLight)),
+            ],
+          ),
+        ),
+        const SizedBox(height: kSpace4),
         TimerPicker(
           key: ValueKey(_pickedDuration),
           initial: _pickedDuration,
@@ -93,314 +101,128 @@ class _TimerScreenState extends State<TimerScreen>
             provider.setDuration(d.inSeconds);
           },
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: kSpace4),
+        const DialHeading('常用时长'),
+        const SizedBox(height: kSpace2),
         TimerPresets(
           onSelected: (d) {
             setState(() => _pickedDuration = d);
             provider.setDuration(d.inSeconds);
           },
         ),
-        const Spacer(),
-        _StartButton(onTap: () {
-          if (provider.remainingSeconds <= 0) {
-            provider.setDuration(_pickedDuration.inSeconds);
-          }
-          provider.start();
-        }),
-        const SizedBox(height: 40),
+        const SizedBox(height: kSpace5),
+        DialAction(
+          label: '开始计时',
+          icon: Icons.play_arrow_rounded,
+          onPressed: () {
+            if (provider.remainingSeconds <= 0) {
+              provider.setDuration(_pickedDuration.inSeconds);
+            }
+            provider.start();
+          },
+        ),
       ],
     );
   }
 
-  // ── Running / Paused state ─────────────────────────────────
-
-  Widget _buildRunning(TimerProvider provider) {
-    final isPaused = provider.state == TimerState.paused;
-    return Column(
-      children: [
-        const SizedBox(height: 48),
-        SizedBox(
-          width: 260,
-          height: 260,
-          child: CustomPaint(
-            painter: _ProgressRingPainter(
-              progress: provider.progress,
-              trackColor: kBrandSurfaceAlt,
-              progressColor: _kAccent,
-            ),
-            child: Center(
-              child: Text(
-                provider.formattedTime,
-                style: const TextStyle(
-                  fontSize: 56,
-                  fontWeight: FontWeight.bold,
-                  color: _kText,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          isPaused ? '已暂停' : '计时中',
-          style: TextStyle(
-            fontSize: 16,
-            color: _kText.withValues(alpha: 0.6),
-          ),
-        ),
-        const Spacer(),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _CircleButton(
-              icon: isPaused ? Icons.play_arrow : Icons.pause,
-              label: isPaused ? '继续' : '暂停',
-              onTap: isPaused ? provider.resume : provider.pause,
-            ),
-            const SizedBox(width: 32),
-            _CircleButton(
-              icon: Icons.refresh,
-              label: isPaused ? '重置' : '取消',
-              onTap: provider.reset,
-              backgroundColor: Colors.white,
-              foregroundColor: _kAccent,
-            ),
-          ],
-        ),
-        const SizedBox(height: 40),
-      ],
-    );
-  }
-
-  // ── Finished state ─────────────────────────────────────────
-
-  Widget _buildFinished(TimerProvider provider) {
-    _finishController.forward(from: 0);
-    _playFinishSound();
-    return Center(
+  Widget _readout(String label, String time, double progress) {
+    return DialPlate(
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 260,
-            height: 260,
-            child: AnimatedBuilder(
-              animation: _finishController,
-              child: const Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.check_circle_rounded, size: 48,
-                      color: _kAccent),
-                  SizedBox(height: 8),
-                  Text(
-                    '00:00',
-                    style: TextStyle(
-                      fontSize: 56,
-                      fontWeight: FontWeight.bold,
-                      color: _kText,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-              builder: (context, child) {
-                return CustomPaint(
-                  painter: _ProgressRingPainter(
-                    progress: 1.0,
-                    trackColor: kBrandSurfaceAlt,
-                    progressColor: _kAccent,
-                  ),
-                  child: Center(
-                    child: ScaleTransition(
-                      scale: CurvedAnimation(
-                        parent: _finishController,
-                        curve: Curves.elasticOut,
-                      ),
-                      child: child,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            '时间到!',
-            style: TextStyle(
-              fontSize: 24,
+          Text(
+            label,
+            style: const TextStyle(
+              color: kDialMark,
               fontWeight: FontWeight.w700,
-              color: _kAccent,
             ),
           ),
-          const SizedBox(height: 32),
-          _CircleButton(
-            icon: Icons.check,
-            label: '确定',
-            onTap: () {
-              _finishController.reset();
-              _hasPlayedFinishSound = false;
-              provider.reset();
-            },
+          DialReadout(time, size: 42),
+          const SizedBox(height: kSpace3),
+          LinearProgressIndicator(
+            value: progress,
+            color: kDialMark,
+            backgroundColor: const Color(0xFFD3E8EE),
+            semanticsLabel: '计时进度',
           ),
-          const SizedBox(height: 40),
         ],
       ),
     );
   }
 
-  // ── Build ───────────────────────────────────────────────────
+  Widget _buildRunning(TimerProvider provider) {
+    final isPaused = provider.state == TimerState.paused;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _readout(
+          isPaused ? '已暂停' : '计时中',
+          provider.formattedTime,
+          provider.progress,
+        ),
+        const SizedBox(height: kSpace5),
+        Wrap(
+          spacing: kSpace3,
+          runSpacing: kSpace3,
+          children: [
+            DialAction(
+              label: isPaused ? '继续' : '暂停',
+              icon: isPaused ? Icons.play_arrow : Icons.pause,
+              onPressed: isPaused ? provider.resume : provider.pause,
+            ),
+            DialAction(
+              label: isPaused ? '重置' : '取消',
+              icon: Icons.refresh,
+              onPressed: provider.reset,
+              secondary: true,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFinished(TimerProvider provider) {
+    _playFinishSound();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _readout('时间到!', '00:00', 1),
+        const SizedBox(height: kSpace5),
+        DialAction(
+          label: '确定',
+          icon: Icons.check,
+          onPressed: () {
+            _hasPlayedFinishSound = false;
+            provider.reset();
+          },
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<TimerProvider>(
       builder: (context, provider, _) {
         return Scaffold(
-          backgroundColor: _kBg,
           body: SafeArea(
-            child: switch (provider.state) {
-              TimerState.idle => _buildIdle(provider),
-              TimerState.running => _buildRunning(provider),
-              TimerState.paused => _buildRunning(provider),
-              TimerState.finished => _buildFinished(provider),
-            },
+            child: ListView(
+              padding: const EdgeInsets.all(kSpace5),
+              children: [
+                const DialHeading('倒计时'),
+                const SizedBox(height: kSpace4),
+                switch (provider.state) {
+                  TimerState.idle => _buildIdle(provider),
+                  TimerState.running => _buildRunning(provider),
+                  TimerState.paused => _buildRunning(provider),
+                  TimerState.finished => _buildFinished(provider),
+                },
+              ],
+            ),
           ),
         );
       },
     );
-  }
-}
-
-// ── Shared widgets ─────────────────────────────────────────────
-
-class _StartButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _StartButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 84,
-        height: 84,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: kCopperGradient,
-          boxShadow: kShadowGlow,
-        ),
-        child: const Icon(Icons.play_arrow_rounded, size: 42, color: Colors.white),
-      ),
-    );
-  }
-}
-
-class _CircleButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color backgroundColor;
-  final Color foregroundColor;
-
-  const _CircleButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.backgroundColor = _kAccent,
-    this.foregroundColor = Colors.white,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: backgroundColor,
-              border: backgroundColor == Colors.white
-                  ? Border.all(color: _kAccent, width: 2)
-                  : null,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Icon(icon, size: 28, color: foregroundColor),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              color: _kText.withValues(alpha: 0.7),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Progress ring painter ─────────────────────────────────────
-
-class _ProgressRingPainter extends CustomPainter {
-  final double progress;
-  final Color trackColor;
-  final Color progressColor;
-
-  _ProgressRingPainter({
-    required this.progress,
-    required this.trackColor,
-    required this.progressColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const strokeWidth = 8.0;
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.shortestSide - strokeWidth) / 2;
-
-    // Track
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    // Progress arc
-    if (progress > 0) {
-      final progressPaint = Paint()
-        ..color = progressColor
-        ..strokeWidth = strokeWidth
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round;
-      final startAngle = -pi / 2;
-      final sweepAngle = 2 * pi * progress.clamp(0.0, 1.0);
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        startAngle,
-        sweepAngle,
-        false,
-        progressPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ProgressRingPainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.trackColor != trackColor ||
-        oldDelegate.progressColor != progressColor;
   }
 }

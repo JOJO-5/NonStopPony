@@ -8,6 +8,7 @@ import '../models/alarm_info.dart';
 import '../services/alarm_notification_service.dart';
 import '../services/holiday_service.dart';
 import '../widgets/alarm_tile.dart';
+import '../widgets/dial_interface.dart';
 import '../providers/schedule_provider.dart';
 import '../models/week_schedule.dart';
 import '../app.dart';
@@ -129,6 +130,9 @@ class _AlarmListScreenState extends State<AlarmListScreen>
       context,
     ).push<bool>(MaterialPageRoute(builder: (_) => const AddEditAlarmScreen()));
     if (result == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('闹钟已保存')));
       await context.read<AlarmProvider>().loadAlarms();
     }
   }
@@ -138,13 +142,16 @@ class _AlarmListScreenState extends State<AlarmListScreen>
       MaterialPageRoute(builder: (_) => AddEditAlarmScreen(alarm: alarm)),
     );
     if (result == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('闹钟已保存')));
       await context.read<AlarmProvider>().loadAlarms();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final now = DateTime.now();
     const weekDays = [
       '\u4e00',
@@ -164,143 +171,75 @@ class _AlarmListScreenState extends State<AlarmListScreen>
     return Scaffold(
       backgroundColor: kBrandWarmBg,
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Sunrise hero ────────────────────────────────────
-            Container(
-              margin: const EdgeInsets.fromLTRB(kSpace5, kSpace3, kSpace5, 0),
-              padding: const EdgeInsets.fromLTRB(
-                kSpace5,
-                kSpace5,
-                kSpace5,
-                kSpace4,
-              ),
-              decoration: BoxDecoration(
-                gradient: kSunriseGradient,
-                borderRadius: BorderRadius.circular(kRadiusXl),
-                boxShadow: kShadowSoft,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+        bottom: false,
+        child: Consumer<AlarmProvider>(
+          builder: (context, provider, _) {
+            final active = provider.alarms
+                .where((alarm) => alarm.isEnabled)
+                .toList();
+            final inactive = provider.alarms
+                .where((alarm) => !alarm.isEnabled)
+                .toList();
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    kSpace5,
+                    kSpace3,
+                    kSpace5,
+                    kSpace5,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _AlarmHeader(date: dateStr, onAdd: _navigateToAdd),
+                        const SizedBox(height: kSpace4),
+                        _NextAlarmSummary(
+                          alarm: _nextAlarm,
+                          loading: _nextAlarmLoading,
+                          error: _nextAlarmError,
+                          empty: provider.loaded && provider.alarms.isEmpty,
+                          now: now,
+                        ),
+                        const SizedBox(height: kSpace3),
+                        Wrap(
+                          spacing: kSpace3,
+                          runSpacing: kSpace1,
                           children: [
-                            Text(
-                              dateStr,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: kBrandCopperDeep,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.2,
+                            _DayDetail(
+                              icon: isSingleWeek
+                                  ? Icons.wb_twilight_rounded
+                                  : Icons.weekend_rounded,
+                              text: isSingleWeek ? '本周单休' : '本周双休',
+                            ),
+                            if (_todayHoliday != null)
+                              _DayDetail(
+                                icon: _todayHoliday!.isHoliday
+                                    ? Icons.beach_access_rounded
+                                    : Icons.work_rounded,
+                                text:
+                                    _todayHoliday!.name ??
+                                    (_todayHoliday!.isHoliday ? '假期' : '补班'),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              '\u6218\u9a6c\u95f9\u949f',
-                              style: TextStyle(
-                                fontSize: 23,
-                                fontWeight: FontWeight.w700,
-                                color: kBrandTextPrimary,
-                                letterSpacing: -0.5,
-                                height: 1.1,
-                              ),
-                            ),
-                            const SizedBox(height: kSpace3),
-                            _NextAlarmSummary(
-                              alarm: _nextAlarm,
-                              loading: _nextAlarmLoading,
-                              error: _nextAlarmError,
-                              now: now,
-                            ),
                           ],
                         ),
-                      ),
-                      const _BrandBadge(),
-                    ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: kSpace4),
-                  Wrap(
-                    spacing: kSpace2,
-                    runSpacing: kSpace2,
-                    children: [
-                      _HeroPill(
-                        icon: isSingleWeek
-                            ? Icons.wb_twilight_rounded
-                            : Icons.weekend_rounded,
-                        text: isSingleWeek ? '本周单休' : '本周双休',
-                        color: isSingleWeek
-                            ? kBrandCopperDeep
-                            : kSemanticSuccess,
-                      ),
-                      if (_todayHoliday != null)
-                        _HeroPill(
-                          icon: _todayHoliday!.isHoliday
-                              ? Icons.beach_access_rounded
-                              : Icons.work_rounded,
-                          text:
-                              _todayHoliday!.name ??
-                              (_todayHoliday!.isHoliday ? '假期' : '补班'),
-                          color: _todayHoliday!.isHoliday
-                              ? kSemanticSuccess
-                              : kBrandCopperDeep,
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: kSpace5),
-
-            // ── Alarm List ──────────────────────────────────────
-            Expanded(
-              child: Consumer<AlarmProvider>(
-                builder: (context, provider, _) {
-                  if (!provider.loaded) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: kBrandCopper),
-                    );
-                  }
-
-                  final alarms = provider.alarms;
-
-                  if (alarms.isEmpty) {
-                    return _EmptyHero(onAdd: _navigateToAdd);
-                  }
-
-                  // Group: active first, then inactive
-                  final active = alarms.where((a) => a.isEnabled).toList();
-                  final inactive = alarms.where((a) => !a.isEnabled).toList();
-
-                  return ListView.builder(
-                    padding: const EdgeInsets.only(bottom: kSpace12),
-                    itemCount: alarms.length + (inactive.isNotEmpty ? 1 : 0),
+                ),
+                if (provider.loaded && provider.alarms.isNotEmpty) ...[
+                  if (active.isNotEmpty)
+                    const SliverToBoxAdapter(child: _AlarmSectionLabel('已启用')),
+                  SliverList.builder(
+                    itemCount:
+                        active.length +
+                        inactive.length +
+                        (inactive.isNotEmpty ? 1 : 0),
                     itemBuilder: (context, index) {
                       // Section header before inactive group
                       if (inactive.isNotEmpty && index == active.length) {
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            kSpace6,
-                            kSpace4,
-                            kSpace6,
-                            kSpace2,
-                          ),
-                          child: Text(
-                            '\u5df2\u505c\u7528',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSurfaceVariant,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        );
+                        return const _AlarmSectionLabel('已停用');
                       }
 
                       final alarm = index < active.length
@@ -314,6 +253,7 @@ class _AlarmListScreenState extends State<AlarmListScreen>
                           final confirm = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
+                              scrollable: true,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(kRadiusLg),
                               ),
@@ -351,11 +291,11 @@ class _AlarmListScreenState extends State<AlarmListScreen>
                           padding: const EdgeInsets.only(right: kSpace6),
                           margin: const EdgeInsets.symmetric(
                             horizontal: kSpace5,
-                            vertical: 5,
+                            vertical: kSpace1,
                           ),
                           decoration: BoxDecoration(
                             color: kSemanticError,
-                            borderRadius: BorderRadius.circular(kRadiusLg),
+                            borderRadius: BorderRadius.circular(kRadiusMd),
                           ),
                           child: const Icon(
                             Icons.delete_outline_rounded,
@@ -372,82 +312,149 @@ class _AlarmListScreenState extends State<AlarmListScreen>
                         ),
                       );
                     },
-                  );
-                },
-              ),
-            ),
-
-            // ── Primary CTA at bottom ───────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(kSpace5, 0, kSpace5, kSpace3),
-              child: _GradientButton(
-                label: '\u6dfb\u52a0\u95f9\u949f',
-                icon: Icons.add_rounded,
-                onTap: _navigateToAdd,
-                expanded: true,
-              ),
-            ),
-          ],
+                  ),
+                ],
+                SliverToBoxAdapter(
+                  child: SizedBox(height: bottomInset + kSpace3),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-// ── Brand badge (hero, top-right) ──────────────────────────────────────────
+class _AlarmHeader extends StatelessWidget {
+  const _AlarmHeader({required this.date, required this.onAdd});
+
+  final String date;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = DialHeading('战马闹钟', detail: date);
+    final add = DialAction(label: '添加闹钟', icon: Icons.add, onPressed: onAdd);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 300 ||
+            MediaQuery.textScalerOf(context).scale(14) > 21) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              heading,
+              const SizedBox(height: kSpace2),
+              add,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: heading),
+            const SizedBox(width: kSpace3),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+              child: add,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _AlarmSectionLabel extends StatelessWidget {
+  const _AlarmSectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(kSpace5, kSpace1, kSpace5, kSpace1),
+    child: Semantics(
+      header: true,
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: kBrandTextSecondary,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
+}
 
 class _NextAlarmSummary extends StatelessWidget {
   final NextAlarm? alarm;
   final bool loading;
   final bool error;
+  final bool empty;
   final DateTime now;
 
   const _NextAlarmSummary({
     required this.alarm,
     required this.loading,
     required this.error,
+    required this.empty,
     required this.now,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return const Row(
-        children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: kBrandBrown,
-            ),
-          ),
-          SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              '正在查找下一次响铃',
-              style: TextStyle(fontSize: 13, color: kBrandBrown),
-            ),
-          ),
-        ],
-      );
-    }
-    if (error) {
-      return const Text(
-        '暂时无法获取下次响铃时间',
-        style: TextStyle(
-          fontSize: 14,
-          color: kBrandBrown,
-          fontWeight: FontWeight.w600,
+    final highContrast = MediaQuery.highContrastOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: highContrast ? kBrandSurface : null,
+        gradient: highContrast
+            ? null
+            : const LinearGradient(
+                colors: [Color(0xFFDBF2EF), Color(0xFFE8F0FB)],
+              ),
+        borderRadius: BorderRadius.circular(kRadiusLg),
+        border: Border.all(
+          color: highContrast ? kBrandTextSecondary : kBrandOutlineVariant,
         ),
-      );
-    }
-    if (alarm == null) {
-      return const Text(
-        '暂无待响铃闹钟',
-        style: TextStyle(
-          fontSize: 14,
-          color: kBrandBrown,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(kSpace4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: const Text(
+                '下一次响铃',
+                style: TextStyle(
+                  color: kBrandCopperDeep,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: kSpace1),
+            _content(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _content() {
+    final status = switch ((empty, loading, error, alarm)) {
+      (true, _, _, _) => '还没有闹钟',
+      (_, true, _, _) => '正在查找下一次响铃',
+      (_, _, true, _) => '暂时无法获取下次响铃时间',
+      (_, _, _, null) => '暂无待响铃闹钟',
+      _ => null,
+    };
+    if (status != null) {
+      return Text(
+        status,
+        style: const TextStyle(
+          color: kBrandTextPrimary,
+          fontSize: 16,
           fontWeight: FontWeight.w600,
         ),
       );
@@ -473,28 +480,22 @@ class _NextAlarmSummary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          '下一次响铃',
-          style: TextStyle(
-            fontSize: 12,
-            color: kBrandCopperDeep,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
         Text(
           time,
           style: const TextStyle(
-            fontSize: 32,
-            height: 1.05,
-            color: kBrandBrown,
+            color: kBrandTextPrimary,
+            fontSize: 52,
             fontWeight: FontWeight.w800,
+            fontFeatures: [FontFeature.tabularFigures()],
+            height: 1.1,
           ),
         ),
+        const SizedBox(height: kSpace1),
         Text(
           '$dayLabel · $countdown',
           style: const TextStyle(
             fontSize: 13,
-            color: kBrandBrown,
+            color: kBrandTextSecondary,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -503,182 +504,28 @@ class _NextAlarmSummary extends StatelessWidget {
   }
 }
 
-class _BrandBadge extends StatelessWidget {
-  const _BrandBadge();
+class _DayDetail extends StatelessWidget {
+  const _DayDetail({required this.icon, required this.text});
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(kRadiusMd),
-        boxShadow: [
-          BoxShadow(
-            color: kBrandCopper.withValues(alpha: 0.18),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: const Icon(
-        Icons.alarm_on_rounded,
-        color: kBrandCopperDeep,
-        size: 24,
-      ),
-    );
-  }
-}
-
-// ── Hero pill (week type / holiday) ────────────────────────────────────────
-
-class _HeroPill extends StatelessWidget {
   final IconData icon;
   final String text;
-  final Color color;
-  const _HeroPill({
-    required this.icon,
-    required this.text,
-    required this.color,
-  });
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: kSpace3, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.62),
-        borderRadius: BorderRadius.circular(kRadiusPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 14, color: kBrandTextSecondary),
+      const SizedBox(width: kSpace1),
+      Flexible(
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: kBrandTextSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Gradient primary button ────────────────────────────────────────────────
-
-class _GradientButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool expanded;
-
-  const _GradientButton({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    this.expanded = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: expanded ? double.infinity : null,
-        height: 52,
-        padding: expanded
-            ? null
-            : const EdgeInsets.symmetric(horizontal: kSpace6),
-        decoration: BoxDecoration(
-          gradient: kCopperGradient,
-          borderRadius: BorderRadius.circular(kRadiusMd),
-          boxShadow: kShadowGlow,
-        ),
-        child: Row(
-          mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: Colors.white, size: 22),
-            const SizedBox(width: kSpace2),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
         ),
       ),
-    );
-  }
-}
-
-// ── Empty state ────────────────────────────────────────────────────────────
-
-class _EmptyHero extends StatelessWidget {
-  final VoidCallback onAdd;
-  const _EmptyHero({required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        primary: false,
-        padding: const EdgeInsets.symmetric(
-          horizontal: kSpace8,
-          vertical: kSpace3,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 132,
-              height: 132,
-              decoration: const BoxDecoration(
-                gradient: kSunriseGradient,
-                shape: BoxShape.circle,
-                boxShadow: kShadowRaised,
-              ),
-              child: const Icon(
-                Icons.alarm_add_rounded,
-                color: Colors.white,
-                size: 56,
-              ),
-            ),
-            const SizedBox(height: kSpace6),
-            const Text(
-              '\u8fd8\u6ca1\u6709\u95f9\u949f',
-              style: TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
-                color: kBrandTextPrimary,
-              ),
-            ),
-            const SizedBox(height: kSpace2),
-            const Text(
-              '\u6dfb\u52a0\u7b2c\u4e00\u4e2a\u95f9\u949f\uff0c\u8ba9\u6218\u9a6c\u53eb\u4f60\u8d77\u5e8a',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: kBrandTextSecondary),
-            ),
-            const SizedBox(height: kSpace6),
-            _GradientButton(
-              label: '\u6dfb\u52a0\u95f9\u949f',
-              icon: Icons.add_rounded,
-              onTap: onAdd,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    ],
+  );
 }
