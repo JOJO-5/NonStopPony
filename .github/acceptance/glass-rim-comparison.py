@@ -32,6 +32,11 @@ def wait_for_label(label, screenshot, *, exact=True):
         try:
             xml, nodes = current_nodes()
             screenshot.with_suffix(".xml").write_bytes(xml)
+            battery_prompt = any(
+                node.get("package") == "com.android.settings"
+                and node.get("text") == "Let app always run in background?"
+                for node in nodes
+            )
             for node in nodes:
                 labels = [node.get("text", ""), *node.get("content-desc", "").splitlines()]
                 bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
@@ -42,7 +47,9 @@ def wait_for_label(label, screenshot, *, exact=True):
                     continue
                 position = ((left + right) // 2, (top + bottom) // 2)
                 package = node.get("package", "")
-                if package.endswith(".permissioncontroller") and any(
+                if (package.endswith(".permissioncontroller") or (
+                    battery_prompt and package == "com.android.settings"
+                )) and any(
                     value.strip().casefold() == "allow" for value in labels
                 ):
                     tap(position)
@@ -60,6 +67,7 @@ def wait_for_label(label, screenshot, *, exact=True):
 
 def capture(label, apk):
     assert b"Success" in adb("install", "-g", apk)
+    shell("dumpsys", "deviceidle", "whitelist", f"+{PACKAGE}")
     shell("cmd", "appops", "set", PACKAGE, "SCHEDULE_EXACT_ALARM", "allow")
     adb("logcat", "-c")
     try:
