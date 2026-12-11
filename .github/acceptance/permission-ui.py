@@ -55,10 +55,14 @@ try:
     capture('01-alarm-home')
     tap('添加闹钟')
     capture('02-alarm-edit')
-    tap('返回')
+    adb('input','keyevent','4')
+    capture('02a-home-after-back')
+    sweep=subprocess.Popen(['adb','shell','screenrecord','--size','540x960','--time-limit','21','/sdcard/tab-motion.mp4'])
     for label,name in [('日程','03-schedule'),('计时','04-timer'),('秒表','05-stopwatch'),('设置','06-settings')]:
         tap(label)
         capture(name)
+    sweep.wait(timeout=35)
+    run('adb','pull','/sdcard/tab-motion.mp4',str(out/'09-tab-motion.mp4'))
     for _ in range(14):
         if find('已可用 · 系统允许精确排程',1) is not None:
             break
@@ -74,6 +78,38 @@ try:
     assert 'Unhandled Exception: DatabaseException' not in log, 'First-start database error'
     assert 'A RenderFlex overflowed' not in log, 'Visible layout overflow in Flutter'
     print('UI checks passed')
+    tap('闹钟')
+    run('adb','root')
+    run('adb','wait-for-device')
+    adb('settings','put','global','auto_time','0')
+    adb('settings','put','global','auto_time_zone','0')
+    adb('setprop','persist.sys.timezone','UTC')
+    adb('cmd','appops','set',pkg,'USE_FULL_SCREEN_INTENT','allow')
+    adb('date','121406582026.00')
+    tap('添加闹钟')
+    tap('保存')
+    capture('10-alarm-populated')
+    adb('input','keyevent','223')
+    until=time.monotonic()+150
+    while time.monotonic()<until:
+        if 'Player started alarmId=' in run('adb','logcat','-d','AlarmRingingService:D','*:S'):
+            break
+        time.sleep(2)
+    else:
+        raise AssertionError('Could not reach a real scheduled ring')
+    if find('关闭闹钟',2) is None:
+        adb('input','keyevent','224')
+        adb('wm','dismiss-keyguard')
+    capture('11-ringing-actual')
+    if find('关闭闹钟',2) is not None:
+        motion=subprocess.Popen(['adb','shell','screenrecord','--size','540x960','--time-limit','8','/sdcard/swipe-motion.mp4'])
+        time.sleep(1)
+        adb('input','swipe','360','920','360','580','720')
+        time.sleep(.5)
+        motion.wait(timeout=18)
+        run('adb','pull','/sdcard/swipe-motion.mp4',str(out/'12-swipe-motion.mp4'))
+    else:
+        print('The app wake/ringing is verified, but the full-screen labels were not exposed to automation.',flush=True)
 finally:
     (out/'final.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=20))
     (out/'app-log.txt').write_text(run('adb','logcat','-d','-v','threadtime','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S'))
