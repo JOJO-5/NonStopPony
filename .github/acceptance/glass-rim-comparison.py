@@ -22,21 +22,39 @@ def current_nodes():
     return xml, list(ET.fromstring(xml).iter("node"))
 
 
-def wait_for_label(label):
+def tap(position):
+    x, y = position
+    shell("input", "tap", str(x), str(y))
+
+
+def wait_for_label(label, screenshot, *, exact=True):
     for _ in range(8):
         try:
             xml, nodes = current_nodes()
+            screenshot.with_suffix(".xml").write_bytes(xml)
             for node in nodes:
                 labels = [node.get("text", ""), *node.get("content-desc", "").splitlines()]
-                if label in [value.strip() for value in labels]:
-                    bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
-                    if len(bounds) == 4:
-                        left, top, right, bottom = bounds
-                        if left < right and top < bottom:
-                            return xml, ((left + right) // 2, (top + bottom) // 2)
+                bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+                if len(bounds) != 4:
+                    continue
+                left, top, right, bottom = bounds
+                if left >= right or top >= bottom:
+                    continue
+                position = ((left + right) // 2, (top + bottom) // 2)
+                package = node.get("package", "")
+                if package.endswith(".permissioncontroller") and any(
+                    value.strip().casefold() == "allow" for value in labels
+                ):
+                    tap(position)
+                    break
+                if package == PACKAGE and any(
+                    value.strip() == label if exact else label in value for value in labels
+                ):
+                    return xml, position
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ET.ParseError):
             pass
         time.sleep(0.75)
+    screenshot.write_bytes(adb("exec-out", "screencap", "-p"))
     raise AssertionError(f"Visible label not found: {label}")
 
 
@@ -46,10 +64,10 @@ def capture(label, apk):
     adb("logcat", "-c")
     try:
         shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
-        wait_for_label("战马闹钟")
-        _, (x, y) = wait_for_label("计时")
-        shell("input", "tap", str(x), str(y))
-        xml, _ = wait_for_label("倒计时")
+        time.sleep(6)
+        _, position = wait_for_label("计时", EVIDENCE / f"{label}-home-probe.png")
+        tap(position)
+        xml, _ = wait_for_label("倒计时", EVIDENCE / f"{label}-timer-probe.png", exact=False)
         (EVIDENCE / f"{label}-timer.xml").write_bytes(xml)
         png = adb("exec-out", "screencap", "-p")
         assert png.startswith(b"\x89PNG"), label
