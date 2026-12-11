@@ -1,4 +1,4 @@
-name: Watchface redesign visual preview
+name: Liquid-glass screenshot capture
 on:
   push:
     branches: [verify/watchface-redesign-ui]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [permission-ui]
+        scenario: [glass-preview]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 48723635766
+          run-id: 48742045281
           name: NonStopPony-watchface-redesign-x86_64
           path: apk
       - run: cd apk && sha256sum -c SHA256SUMS
@@ -31,8 +31,8 @@ jobs:
           target: default
           arch: x86_64
           profile: Nexus 5X
-          cores: 2
-          ram-size: 2048M
+          cores: 4
+          ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -no-metrics
           disable-animations: true
           script: python3 -u .github/acceptance/${{ matrix.scenario }}.py
