@@ -1,42 +1,53 @@
-name: Alarm emulator acceptance
+name: Exact alarm permission build and tests
 on:
   push:
-    branches: [verify/alarm-emulator-9812c19]
+    branches: [verify/exact-alarm-permission-ui]
 permissions:
   contents: read
-  actions: read
 jobs:
-  emulator:
+  apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 544ea8c5743a0c24e5ca19b9e26d8a0e68d55ceb
           persist-credentials: false
-      - name: Check runner acceleration
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          cache: true
+      - name: Use upstream Gradle distribution on runner
+        run: sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
+      - name: Resolve the committed dependency versions from pub.dev
+        run: sed -i 's@https://pub.flutter-io.cn@https://pub.dev@g' pubspec.lock
+      - name: Prefer the Google-hosted Maven Central mirror on this runner
         run: |
-          ls -l /dev/kvm
-          sudo chmod a+rw /dev/kvm
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 48677970579
-          name: NonStopPony-x86_64-debug-9812c19
-          path: apk
-      - run: echo 'c0687a3824fd463fc6afc77f3681c34db10718c179c4c9ba6a1b31fd9adc2ef2  apk/app-debug.apk' | sha256sum -c -
-      - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
-        with:
-          api-level: 34
-          target: default
-          arch: x86_64
-          profile: Nexus 5X
-          cores: 4
-          ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -no-metrics
-          disable-animations: true
-          script: python3 -u .github/acceptance/alarm.py
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven { url = uri(mirror) }
+              settings.pluginManagement.repositories.gradlePluginPortal()
+              settings.dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.maven { url = uri(mirror) }
+              if (project.rootProject.name != 'gradle' && project.rootProject.projectDir.name != 'gradle') project.repositories.maven { url = uri(mirror) }
+          }
+          GRADLE
+      - run: flutter pub get
+      - run: flutter test --no-pub test/widgets/exact_alarm_permission_tile_test.dart
+      - run: flutter build apk --debug --target-platform android-x64
+      - run: |
+          cd build/app/outputs/flutter-apk
+          sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: emulator-evidence
-          path: evidence
+          name: NonStopPony-x86_64-permission-debug
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/SHA256SUMS
