@@ -87,7 +87,7 @@ try:
     for _ in range(35):
         if code()>6009: break
         time.sleep(1)
-    assert code()>6009,'Package did not upgrade'
+    assert code()==6011, f'Expected official 2.0.9 x86_64 code 6011; got {code()}'
     print('UPDATER: system accepted version',code(),flush=True)
     shell('am','start','-W','-n',pkg+'/.MainActivity')
     assert find(['07:00'],[pkg]) is not None or '07:00' in (out/'last-ui.xml').read_text(), 'Existing scheduled alarm not visible after upgrade'
