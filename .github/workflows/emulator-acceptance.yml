@@ -7,6 +7,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-24.04
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,7 +42,11 @@ jobs:
           GRADLE
       - run: flutter pub get
       - run: flutter test --no-pub test/widgets/exact_alarm_permission_tile_test.dart
-      - run: flutter build apk --debug --target-platform android-x64
+      - name: Build debug APK with bounded Gradle networking
+        timeout-minutes: 12
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=20000 -Dorg.gradle.internal.http.socketTimeout=30000"
+        run: flutter build apk --debug --target-platform android-x64 --verbose
       - run: |
           cd build/app/outputs/flutter-apk
           sha256sum app-debug.apk | tee SHA256SUMS
