@@ -46,7 +46,12 @@ try:
     adb('cmd','appops','set',pkg,'SCHEDULE_EXACT_ALARM','allow')
     run('adb','logcat','-c')
     print('Clean install first launch:',adb('am','start','-W','-n',pkg+'/.MainActivity'))
-    assert find('添加闹钟',7) is not None, 'Fresh install did not show alarm home'
+    for _ in range(4):
+        if find('添加闹钟',1) is not None:
+            break
+        adb('input','swipe','355','965','350','700','600')
+    else:
+        raise AssertionError('Fresh install did not show alarm home with reachable Add action')
     capture('01-alarm-home')
     tap('添加闹钟')
     capture('02-alarm-edit')
@@ -55,7 +60,7 @@ try:
         tap(label)
         capture(name)
     for _ in range(14):
-        if find('已可用 · 系统允许精确排程',1):
+        if find('已可用 · 系统允许精确排程',1) is not None:
             break
         adb('input','swipe','355','875','350','660','620')
     else:
