@@ -95,6 +95,9 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  shaders:
+    - shaders/glass_lens.frag
+
   assets:
     - assets/icon.png
     - assets/icon_launcher.png

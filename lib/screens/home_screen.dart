@@ -5,6 +5,7 @@ import 'timer_screen.dart';
 import 'stopwatch_screen.dart';
 import 'settings_screen.dart';
 import '../app.dart';
+import '../widgets/glass_selection.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -60,11 +61,14 @@ class _HomeScreenState extends State<HomeScreen> {
       body: IndexedStack(index: _currentIndex, children: _screens),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          color: kBrandSurface,
+          gradient: LinearGradient(
+            colors: [Color(0xFFDCEEF8), Color(0xFFF9FDFF), Color(0xFFD8F3EB)],
+            stops: [0, 0.52, 1],
+          ),
           border: Border(top: BorderSide(color: kBrandOutlineVariant)),
           boxShadow: [
             BoxShadow(
-              color: Color(0x142D1B0E),
+              color: Color(0x14132D38),
               blurRadius: 20,
               offset: Offset(0, -4),
             ),
@@ -77,19 +81,49 @@ class _HomeScreenState extends State<HomeScreen> {
               vertical: kSpace2,
               horizontal: kSpace1,
             ),
-            child: Row(
-              children: List.generate(_tabs.length, (i) {
-                final tab = _tabs[i];
-                final isActive = i == _currentIndex;
-                return _NavItem(
-                  icon: isActive ? tab.activeIcon : tab.icon,
-                  label: tab.label,
-                  isActive: isActive,
-                  activeColor: colorScheme.primary,
-                  inactiveColor: colorScheme.onSurfaceVariant,
-                  onTap: () => setState(() => _currentIndex = i),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cellWidth = constraints.maxWidth / _tabs.length;
+                final thumbPosition =
+                    -1.0 + 2.0 * _currentIndex / (_tabs.length - 1);
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: AnimatedAlign(
+                          alignment: Alignment(thumbPosition, 0),
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : kMotionFast,
+                          curve: kCurveOut,
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: SizedBox(
+                              width: cellWidth - 4,
+                              height: double.infinity,
+                              child: const GlassSelection(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: List.generate(_tabs.length, (i) {
+                        final tab = _tabs[i];
+                        final isActive = i == _currentIndex;
+                        return _NavItem(
+                          icon: isActive ? tab.activeIcon : tab.icon,
+                          label: tab.label,
+                          isActive: isActive,
+                          activeColor: colorScheme.primary,
+                          inactiveColor: colorScheme.onSurfaceVariant,
+                          onTap: () => setState(() => _currentIndex = i),
+                        );
+                      }),
+                    ),
+                  ],
                 );
-              }),
+              },
             ),
           ),
         ),
@@ -117,9 +151,6 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : kMotionFast;
     return Expanded(
       child: Semantics(
         selected: isActive,
@@ -129,26 +160,9 @@ class _NavItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(kRadiusMd),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-            child: AnimatedContainer(
-              duration: duration,
-              curve: kCurveOut,
+            child: Container(
               constraints: const BoxConstraints(minHeight: 52),
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
-              decoration: BoxDecoration(
-                gradient: isActive
-                    ? const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFFFF5E8), Color(0xFFEFC9A8)],
-                      )
-                    : null,
-                border: Border.all(
-                  color: isActive
-                      ? const Color(0xFFD8A47D)
-                      : Colors.transparent,
-                ),
-                borderRadius: BorderRadius.circular(kRadiusMd),
-              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,

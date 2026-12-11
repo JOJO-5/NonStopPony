@@ -328,10 +328,10 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFFFFF7EB), Color(0xFFF1E0CC)],
+              colors: [Color(0xFFF6FCFF), Color(0xFFE0F3F0)],
             ),
             borderRadius: rim,
-            border: Border.all(color: const Color(0xFFE4B792)),
+            border: Border.all(color: const Color(0xFFB4D4DE)),
           ),
           child: SafeArea(
             top: false,

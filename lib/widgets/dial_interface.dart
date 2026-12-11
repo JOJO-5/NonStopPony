@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 
-const kDialFace = Color(0xFF281912);
-const kDialLight = Color(0xFFFFF2DD);
-const kDialMark = Color(0xFFE2AD83);
+const kDialFace = Color(0xFFF5FCFF);
+const kDialLight = Color(0xFF132D38);
+const kDialMark = Color(0xFF166472);
 
 class DialHeading extends StatelessWidget {
   const DialHeading(this.title, {super.key, this.detail});
@@ -38,7 +38,7 @@ class DialHeading extends StatelessWidget {
   }
 }
 
-/// A legible, opaque instrument face, with engraved graduations as decoration.
+/// A readable light instrument face with a pearl highlight and etched marks.
 class DialPlate extends StatelessWidget {
   const DialPlate({super.key, required this.child});
 
@@ -51,10 +51,10 @@ class DialPlate extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF483026), kDialFace, Color(0xFF23150F)],
+          colors: [Color(0xFFFFFFFF), kDialFace, Color(0xFFDDF3F3)],
         ),
         borderRadius: BorderRadius.circular(kRadiusLg),
-        border: Border.all(color: const Color(0xFF79543D)),
+        border: Border.all(color: const Color(0xFFB8D8E1)),
         boxShadow: kShadowRaised,
       ),
       child: Padding(
@@ -96,7 +96,7 @@ class _GraduationPainter extends CustomPainter {
     for (var i = 0; i <= 30; i++) {
       final major = i % 5 == 0;
       final x = 1 + (size.width - 2) * i / 30;
-      paint.color = major ? kDialMark : const Color(0xFF86634D);
+      paint.color = major ? kDialMark : const Color(0xFF84ADB8);
       canvas.drawLine(Offset(x, major ? 0 : 4), Offset(x, size.height), paint);
     }
   }
@@ -215,7 +215,7 @@ class DialLockLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF190F0B),
+      backgroundColor: const Color(0xFFF1F7F8),
       body: SafeArea(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -281,7 +281,7 @@ class DialLockLayout extends StatelessWidget {
                                   builder: (_, _) => LinearProgressIndicator(
                                     value: swipeProgress.value,
                                     color: kDialMark,
-                                    backgroundColor: const Color(0xFF654431),
+                                    backgroundColor: const Color(0xFFD3E8EE),
                                   ),
                                 ),
                               ],

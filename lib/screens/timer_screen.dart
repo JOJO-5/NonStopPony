@@ -142,7 +142,7 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
           LinearProgressIndicator(
             value: progress,
             color: kDialMark,
-            backgroundColor: const Color(0xFF755441),
+            backgroundColor: const Color(0xFFD3E8EE),
             semanticsLabel: '计时进度',
           ),
         ],
