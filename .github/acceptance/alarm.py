@@ -16,6 +16,8 @@ def tap(label, retries=6):
         try:
             root = tree()
             nodes=list(root.iter('node'))
+            if _ == 0 or _ == retries-1:
+                print("UI:", [(n.get('package'),n.get('text'),n.get('content-desc')) for n in nodes if n.get('text') or n.get('content-desc')][:50],flush=True)
             for n in nodes:
                 name=n.get('content-desc','')+' '+n.get('text','')
                 if label in name:
@@ -41,7 +43,14 @@ try:
     shell('dumpsys','deviceidle','whitelist','+'+pkg)
     run('adb','logcat','-c')
     print(shell('am','start','-W','-n',pkg+'/.MainActivity'),flush=True)
-    assert tap('添加闹钟'), 'Add button inaccessible'
+    for i in range(4):
+        if tap('添加闹钟',1): break
+        print("Foreground:",[l for l in shell('dumpsys','window').splitlines() if 'mCurrentFocus' in l][:1],flush=True)
+        for system_label in ['Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过']:
+            if tap(system_label,1): break
+    else:
+        raise AssertionError('Add button inaccessible')
+    assert True, 'Add button inaccessible'
     assert tap('一次性'), 'Repeat menu inaccessible'
     assert tap('每天'), 'Daily option inaccessible'
     assert tap('保存'), 'Save inaccessible'
@@ -71,5 +80,9 @@ try:
     assert re.search('Scheduled alarmId='+alarm_id+' plannedEpochMillis='+str(expected),logs())
     print('Next daily alarm verified',expected,flush=True)
 finally:
+    print(run('adb','logcat','-d','-t','450','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S')[-14000:],flush=True)
+    if (out/'last-ui.xml').exists():
+        r=ET.parse(out/'last-ui.xml')
+        print('Last UI',[(n.get('package'),n.get('class'),n.get('resource-id'),n.get('text'),n.get('content-desc')) for n in r.iter('node')][:40],flush=True)
     (out/'alarm-log.txt').write_text(logs())
     print(logs(),flush=True)
