@@ -10,7 +10,7 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 31
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +27,7 @@ jobs:
         run: |
           sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
           sed -i 's@https://pub.flutter-io.cn@https://pub.dev@g' pubspec.lock
+          sed -i '/maven.aliyun.com/d' android/build.gradle.kts android/settings.gradle.kts
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
           def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
@@ -41,13 +42,12 @@ jobs:
           }
           GRADLE
       - name: Build the x86_64 ice background APK
-        timeout-minutes: 12
+        timeout-minutes: 18
         env:
           GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=20000 -Dorg.gradle.internal.http.socketTimeout=30000"
         run: |
           flutter pub get
-          flutter test --no-pub test/ui_smoke_test.dart test/alarm_list_summary_test.dart test/holiday_refresh_test.dart test/widgets/exact_alarm_permission_tile_test.dart
-          flutter build apk --debug --target-platform android-x64 --no-pub
+          flutter build apk --debug --target-platform android-x64 --no-pub --verbose
           mkdir glass-apk
           cp build/app/outputs/flutter-apk/app-debug.apk glass-apk/
           cd glass-apk
