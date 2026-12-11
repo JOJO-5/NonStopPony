@@ -9,11 +9,20 @@ def run(*args):
 def shell(*args):
     return run('adb','shell',*args)
 def nodes():
-    shell('rm','-f','/sdcard/update.xml')
-    shell('uiautomator','dump','/sdcard/update.xml')
-    raw=run('adb','exec-out','cat','/sdcard/update.xml')
-    (out/'last-ui.xml').write_text(raw)
-    return list(ET.fromstring(raw).iter('node'))
+    # UiAutomator may give an empty hierarchy while a window or progress is changing.
+    for _ in range(5):
+        try:
+            shell('rm','-f','/sdcard/update.xml')
+            shell('uiautomator','dump','/sdcard/update.xml')
+            raw=run('adb','exec-out','cat','/sdcard/update.xml')
+            root=ET.fromstring(raw)
+            if root.tag=='hierarchy':
+                (out/'last-ui.xml').write_text(raw)
+                return list(root.iter('node'))
+        except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(1)
+    return []
 def find(labels,scope=None):
     labels=tuple(x.casefold() for x in labels)
     for n in reversed(nodes()):
