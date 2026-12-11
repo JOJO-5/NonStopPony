@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +13,7 @@ import '../utils/date_utils.dart';
 import '../screens/ringtone_picker_screen.dart';
 import '../screens/about_screen.dart';
 import '../widgets/exact_alarm_permission_tile.dart';
+import '../widgets/dial_interface.dart';
 import '../app.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -79,18 +81,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const DialHeading('日程规则'),
+                const SizedBox(height: kSpace2),
                 _buildWeekTypeSection(context, provider),
                 const SizedBox(height: kSpace3),
                 _buildHolidaySection(context),
-                const SizedBox(height: kSpace3),
+                const SizedBox(height: kSpace6),
+                const DialHeading('铃声与响铃诊断'),
+                const SizedBox(height: kSpace2),
                 _buildRingtoneSection(context),
                 const SizedBox(height: kSpace3),
                 _buildDiagnosticSection(context),
-                const SizedBox(height: kSpace3),
+                const SizedBox(height: kSpace6),
+                const DialHeading('系统授权'),
+                const SizedBox(height: kSpace2),
                 _buildPermissionSection(context),
                 const SizedBox(height: kSpace3),
                 _buildMiuiSection(context),
-                const SizedBox(height: kSpace3),
+                const SizedBox(height: kSpace6),
+                const DialHeading('应用与显示'),
+                const SizedBox(height: kSpace2),
                 _buildOtherSection(context),
                 const SizedBox(height: kSpace3),
                 _buildAboutSection(context),
@@ -130,7 +140,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: kSpace2,
+            runSpacing: kSpace2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 currentWeekRangeLabel(now),
@@ -140,7 +153,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: kBrandTextPrimary,
                 ),
               ),
-              const SizedBox(width: kSpace2),
               Text(
                 '自动: $autoLabel',
                 style: const TextStyle(
@@ -151,7 +163,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           const SizedBox(height: kSpace3),
-          Row(
+          Wrap(
+            spacing: kSpace2,
+            runSpacing: kSpace2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _TypeChip(
                 label: '单休周',
@@ -164,7 +179,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   WeekType.single,
                 ),
               ),
-              const SizedBox(width: kSpace2),
               _TypeChip(
                 label: '双休周',
                 active: resolvedType == WeekType.double,
@@ -176,8 +190,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   WeekType.double,
                 ),
               ),
-              if (hasOverride) ...[
-                const SizedBox(width: kSpace2),
+              if (hasOverride)
                 _TypeChip(
                   label: '清除',
                   active: false,
@@ -185,7 +198,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () =>
                       provider.removeOverride(now.year, now.month, weekOfMonth),
                 ),
-              ],
             ],
           ),
           const SizedBox(height: kSpace2),
@@ -335,7 +347,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   transitionsBuilder: (_, animation, _, child) =>
                       FadeTransition(opacity: animation, child: child),
-                  transitionDuration: const Duration(milliseconds: 250),
+                  transitionDuration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : kMotionBase,
                 ),
               );
               if (result != null && mounted) {
@@ -425,7 +439,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            '如果闹钟不响，请确保以下权限已开启',
+            '闹钟启用状态在闹钟列表管理。这里查看或调整 Android 系统授权。',
             style: TextStyle(fontSize: 13, color: kBrandTextSecondary),
           ),
           const SizedBox(height: kSpace3),
@@ -614,7 +628,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               pageBuilder: (_, _, _) => const AboutScreen(),
               transitionsBuilder: (_, animation, _, child) =>
                   FadeTransition(opacity: animation, child: child),
-              transitionDuration: const Duration(milliseconds: 250),
+              transitionDuration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : kMotionBase,
             ),
           );
         },
@@ -679,7 +695,6 @@ class _Card extends StatelessWidget {
         color: kBrandSurface,
         borderRadius: BorderRadius.circular(kRadiusLg),
         border: Border.all(color: kBrandOutlineVariant, width: 0.5),
-        boxShadow: kShadowSoft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -687,9 +702,9 @@ class _Card extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: kBrandTextSecondary,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: kBrandCopperDeep,
               letterSpacing: 0.5,
             ),
           ),

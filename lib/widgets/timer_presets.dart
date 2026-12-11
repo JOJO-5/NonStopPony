@@ -18,7 +18,7 @@ const _kPresets = [
   _Preset('30分钟', 1800),
 ];
 
-/// Horizontal scrollable row of preset duration chips.
+/// Preset duration controls that flow onto the next line.
 class TimerPresets extends StatelessWidget {
   final ValueChanged<Duration> onSelected;
 
@@ -26,51 +26,20 @@ class TimerPresets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        itemCount: _kPresets.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final preset = _kPresets[index];
-          return _PresetChip(
-            label: preset.label,
-            onTap: () => onSelected(Duration(seconds: preset.seconds)),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _PresetChip extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _PresetChip({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: _kAccent, width: 1.5),
-          borderRadius: BorderRadius.circular(20),
-          color: Colors.white,
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: _kAccent,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+    return Wrap(
+      spacing: kSpace2,
+      runSpacing: kSpace2,
+      children: [
+        for (final preset in _kPresets)
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _kAccent,
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: () => onSelected(Duration(seconds: preset.seconds)),
+            child: Text(preset.label),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

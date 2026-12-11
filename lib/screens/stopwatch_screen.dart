@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/stopwatch_provider.dart';
 import '../app.dart';
+import '../widgets/dial_interface.dart';
 
 class StopwatchScreen extends StatefulWidget {
   const StopwatchScreen({super.key});
@@ -16,11 +17,16 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        );
+        final bottom = _scrollController.position.maxScrollExtent;
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _scrollController.jumpTo(bottom);
+        } else {
+          _scrollController.animateTo(
+            bottom,
+            duration: kMotionFast,
+            curve: kCurveOut,
+          );
+        }
       }
     });
   }
@@ -43,34 +49,59 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
     return Consumer<StopwatchProvider>(
       builder: (context, provider, _) {
         final laps = provider.laps;
-        final displayLaps = laps.length > 10 ? laps.sublist(laps.length - 10) : laps;
+        final displayLaps = laps.length > 10
+            ? laps.sublist(laps.length - 10)
+            : laps;
         final bestIndex = provider.bestLapIndex;
 
         return Scaffold(
-          backgroundColor: kBrandWarmBg,
+          bottomNavigationBar: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(
+              kSpace5,
+              kSpace2,
+              kSpace5,
+              kSpace3,
+            ),
+            child: _ControlButtons(provider: provider, onLap: _scrollToBottom),
+          ),
           body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: Column(
-                children: [
-                  const SizedBox(height: 32),
-                  _TimeDisplay(formattedTime: provider.formattedTime),
-                  const SizedBox(height: 24),
-                  Expanded(
-                    child: _LapList(
-                      laps: displayLaps,
-                      bestLapIndex: bestIndex,
-                      totalLapCount: laps.length,
-                      scrollController: _scrollController,
-                      formatDuration: _formatDuration,
-                      isIdle: provider.state == StopwatchState.idle,
-                    ),
+            child: ListView(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(kSpace5),
+              children: [
+                const DialHeading('秒表计次'),
+                const SizedBox(height: kSpace4),
+                DialPlate(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        switch (provider.state) {
+                          StopwatchState.idle => '待开始',
+                          StopwatchState.running => '计时中',
+                          StopwatchState.paused => '已停止',
+                        },
+                        style: const TextStyle(
+                          color: kDialMark,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      DialReadout(provider.formattedTime, size: 37),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  _ControlButtons(provider: provider, onLap: _scrollToBottom),
-                  const SizedBox(height: 16),
-                ],
-              ),
+                ),
+                const SizedBox(height: kSpace5),
+                const DialHeading('计次记录'),
+                const SizedBox(height: kSpace2),
+                _LapList(
+                  laps: displayLaps,
+                  bestIndex: bestIndex,
+                  totalLapCount: laps.length,
+                  formatDuration: _formatDuration,
+                  isIdle: provider.state == StopwatchState.idle,
+                ),
+              ],
             ),
           ),
         );
@@ -79,39 +110,17 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
   }
 }
 
-class _TimeDisplay extends StatelessWidget {
-  final String formattedTime;
-
-  const _TimeDisplay({required this.formattedTime});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      formattedTime,
-      style: const TextStyle(
-        fontSize: 64,
-        fontWeight: FontWeight.w700,
-        fontFeatures: [FontFeature.tabularFigures()],
-        color: kBrandTextPrimary,
-        letterSpacing: 2,
-      ),
-    );
-  }
-}
-
 class _LapList extends StatelessWidget {
   final List<Lap> laps;
-  final int bestLapIndex;
+  final int bestIndex;
   final int totalLapCount;
-  final ScrollController scrollController;
   final String Function(Duration) formatDuration;
   final bool isIdle;
 
   const _LapList({
     required this.laps,
-    required this.bestLapIndex,
+    required this.bestIndex,
     required this.totalLapCount,
-    required this.scrollController,
     required this.formatDuration,
     required this.isIdle,
   });
@@ -122,10 +131,7 @@ class _LapList extends StatelessWidget {
       return Center(
         child: Text(
           isIdle ? '点击「开始」开始计时' : '计次记录将显示在这里',
-          style: const TextStyle(
-            fontSize: 14,
-            color: kBrandTextSecondary,
-          ),
+          style: const TextStyle(fontSize: 14, color: kBrandTextSecondary),
         ),
       );
     }
@@ -138,54 +144,40 @@ class _LapList extends StatelessWidget {
         boxShadow: kShadowSoft,
       ),
       child: ListView.separated(
-        controller: scrollController,
+        primary: false,
+        physics: const NeverScrollableScrollPhysics(),
         shrinkWrap: true,
         padding: const EdgeInsets.symmetric(vertical: 8),
         itemCount: laps.length,
-        separatorBuilder: (_, i) => const Divider(height: 1, color: kBrandOutlineVariant),
+        separatorBuilder: (_, i) =>
+            const Divider(height: 1, color: kBrandOutlineVariant),
         itemBuilder: (context, index) {
           final lap = laps[index];
           final isEven = index.isEven;
-          final isBest = lap.index - 1 == bestLapIndex && laps.length > 1;
+          final isBest = lap.index - 1 == bestIndex && laps.length > 1;
 
           return Container(
             color: isEven ? Colors.white : kBrandSurfaceAlt,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
+            child: Wrap(
+              spacing: kSpace3,
+              runSpacing: kSpace1,
+              alignment: WrapAlignment.spaceBetween,
               children: [
-                SizedBox(
-                  width: 56,
-                  child: Text(
-                    '计次 ${lap.index}',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: isBest ? kBrandCopper : kBrandTextSecondary,
-                      fontWeight: isBest ? FontWeight.w600 : FontWeight.w400,
-                    ),
-                  ),
+                Text(
+                  isBest ? '计次 ${lap.index} · 最快' : '计次 ${lap.index}',
+                  style: const TextStyle(color: kBrandTextSecondary),
                 ),
-                Expanded(
-                  child: Text(
-                    formatDuration(lap.lapTime),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                      color: isBest ? kBrandCopper : kBrandTextPrimary,
-                      fontWeight: isBest ? FontWeight.w600 : FontWeight.w400,
-                    ),
-                  ),
+                DialReadout(
+                  formatDuration(lap.lapTime),
+                  size: 16,
+                  color: kBrandTextPrimary,
                 ),
-                SizedBox(
-                  width: 72,
-                  child: Text(
-                    formatDuration(lap.elapsed),
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                      color: kBrandTextSecondary,
-                    ),
+                Text(
+                  '累计 ${formatDuration(lap.elapsed)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: kBrandTextSecondary,
                   ),
                 ),
               ],
@@ -205,164 +197,44 @@ class _ControlButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    switch (provider.state) {
-      case StopwatchState.idle:
-        return _StartButton(onPressed: provider.start);
-      case StopwatchState.running:
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _CircleButton(
-              label: '计次',
-              icon: Icons.flag,
-              backgroundColor: kBrandOutline,
-              foregroundColor: kBrandTextSecondary,
-              onPressed: () {
-                provider.lap();
-                onLap();
-              },
-            ),
-            _CircleButton(
-              label: '停止',
-              icon: Icons.stop,
-              backgroundColor: kSemanticError,
-              foregroundColor: Colors.white,
-              onPressed: provider.pause,
-            ),
-          ],
-        );
-      case StopwatchState.paused:
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _CircleButton(
-              label: '继续',
-              icon: Icons.play_arrow,
-              backgroundColor: kBrandCopper,
-              foregroundColor: Colors.white,
-              onPressed: provider.start,
-            ),
-            _CircleButton(
-              label: '重置',
-              icon: Icons.refresh,
-              backgroundColor: kBrandOutline,
-              foregroundColor: kBrandTextSecondary,
-              onPressed: provider.reset,
-            ),
-          ],
-        );
-    }
-  }
-}
-
-class _StartButton extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _StartButton({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return _RoundButton(
-      icon: Icons.play_arrow_rounded,
-      size: 84,
-      iconSize: 40,
-      gradient: kCopperGradient,
-      glow: true,
-      onTap: onPressed,
-    );
-  }
-}
-
-class _CircleButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color backgroundColor;
-  final Color foregroundColor;
-  final VoidCallback onPressed;
-
-  const _CircleButton({
-    required this.label,
-    required this.icon,
-    required this.backgroundColor,
-    required this.foregroundColor,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isCopper = backgroundColor == kBrandCopper;
-    final isPlain = backgroundColor == Colors.white;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _RoundButton(
-          icon: icon,
-          size: 64,
-          iconSize: 28,
-          gradient: isCopper ? kCopperGradient : null,
-          color: isCopper ? null : backgroundColor,
-          foreground: foregroundColor,
-          outlined: isPlain,
-          glow: isCopper,
-          onTap: onPressed,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: kBrandTextSecondary,
-          ),
+    final actions = switch (provider.state) {
+      StopwatchState.idle => [
+        DialAction(
+          label: '开始',
+          icon: Icons.play_arrow_rounded,
+          onPressed: provider.start,
         ),
       ],
-    );
-  }
-}
-
-/// Shared circular action button — gradient primary or flat secondary,
-/// with a soft warm shadow. Replaces the old FloatingActionButton hack.
-class _RoundButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  final double size;
-  final double iconSize;
-  final LinearGradient? gradient;
-  final Color? color;
-  final Color foreground;
-  final bool outlined;
-  final bool glow;
-
-  const _RoundButton({
-    required this.icon,
-    required this.onTap,
-    this.size = 64,
-    this.iconSize = 28,
-    this.gradient,
-    this.color,
-    this.foreground = Colors.white,
-    this.outlined = false,
-    this.glow = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: gradient,
-          color: gradient == null ? (outlined ? kBrandSurface : color) : null,
-          border: outlined
-              ? Border.all(color: kBrandCopper.withValues(alpha: 0.5), width: 1.5)
-              : null,
-          boxShadow: glow ? kShadowGlow : kShadowSoft,
+      StopwatchState.running => [
+        DialAction(
+          label: '计次',
+          icon: Icons.flag_outlined,
+          secondary: true,
+          onPressed: () {
+            provider.lap();
+            onLap();
+          },
         ),
-        child: Icon(icon, size: iconSize, color: foreground),
-      ),
-    );
+        DialAction(
+          label: '停止',
+          icon: Icons.stop_rounded,
+          onPressed: provider.pause,
+        ),
+      ],
+      StopwatchState.paused => [
+        DialAction(
+          label: '重置',
+          icon: Icons.refresh,
+          secondary: true,
+          onPressed: provider.reset,
+        ),
+        DialAction(
+          label: '继续',
+          icon: Icons.play_arrow_rounded,
+          onPressed: provider.start,
+        ),
+      ],
+    };
+    return Wrap(spacing: kSpace3, runSpacing: kSpace3, children: actions);
   }
 }

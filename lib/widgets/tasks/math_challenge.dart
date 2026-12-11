@@ -2,11 +2,16 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../app.dart';
+import '../dial_interface.dart';
 
 class MathChallenge extends StatefulWidget {
   final VoidCallback onSolved;
   final int problemCount;
-  const MathChallenge({super.key, required this.onSolved, this.problemCount = 3});
+  const MathChallenge({
+    super.key,
+    required this.onSolved,
+    this.problemCount = 3,
+  });
 
   @override
   State<MathChallenge> createState() => _MathChallengeState();
@@ -59,20 +64,26 @@ class _MathChallengeState extends State<MathChallenge> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('解算术题关闭闹钟',
-              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w500)),
+          const Text(
+            '解算术题关闭闹钟',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(widget.problemCount, (i) => Padding(
-              padding: const EdgeInsets.all(4),
-              child: Icon(_solved > i ? Icons.circle : Icons.circle_outlined,
-                  color: kBrandCopper, size: 12),
-            )),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '已完成 $_solved / ${widget.problemCount} 题',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: kDialMark),
+            ),
           ),
           const SizedBox(height: 24),
-          Text('$_a + $_b = ?',
-              style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w300)),
+          DialReadout('$_a + $_b = ?', size: 32, alignment: TextAlign.center),
           const SizedBox(height: 16),
           SizedBox(
             width: 160,
@@ -90,11 +101,15 @@ class _MathChallengeState extends State<MathChallenge> {
                 fillColor: Colors.white.withValues(alpha: 0.08),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: kBrandCopper.withValues(alpha: 0.4)),
+                  borderSide: BorderSide(
+                    color: kBrandCopper.withValues(alpha: 0.4),
+                  ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: kBrandCopper.withValues(alpha: 0.4)),
+                  borderSide: BorderSide(
+                    color: kBrandCopper.withValues(alpha: 0.4),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),

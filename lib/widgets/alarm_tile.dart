@@ -4,6 +4,7 @@ import '../models/alarm_info.dart';
 import '../models/week_schedule.dart';
 import '../providers/schedule_provider.dart';
 import '../app.dart';
+import 'dial_interface.dart';
 
 /// A tile displaying a single alarm with large time, repeat info, and toggle.
 class AlarmTile extends StatelessWidget {
@@ -50,35 +51,40 @@ class AlarmTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                // ── Accent bar ────────────────────────────────
-                Container(
-                  width: 4,
-                  height: 44,
-                  margin: const EdgeInsets.only(right: kSpace4),
-                  decoration: BoxDecoration(
-                    gradient: isActive ? kCopperGradient : null,
-                    color: isActive ? null : kBrandOutlineVariant,
-                    borderRadius: BorderRadius.circular(kRadiusPill),
-                  ),
-                ),
-
-                // ── Left: time + meta ────────────────────────
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
                     children: [
                       _TimeDisplay(alarm: alarm),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: kSpace1),
                       _MetaRow(alarm: alarm),
+                      const SizedBox(height: kSpace2),
+                      const Text(
+                        '编辑闹钟',
+                        style: TextStyle(
+                          color: kBrandCopperDeep,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-
-                // ── Right: switch ─────────────────────────────
-                Transform.scale(
-                  scale: 0.9,
-                  child: Switch(value: isActive, onChanged: (_) => onToggle()),
+                const SizedBox(width: kSpace2),
+                Semantics(
+                  label: '闹钟启用状态',
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Switch(value: isActive, onChanged: (_) => onToggle()),
+                      Text(
+                        isActive ? '已开启' : '已停用',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: kBrandTextSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -99,35 +105,23 @@ class _TimeDisplay extends StatelessWidget {
     final h = alarm.hour.toString().padLeft(2, '0');
     final m = alarm.minute.toString().padLeft(2, '0');
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        DialReadout(
           '$h:$m',
-          style: TextStyle(
-            fontSize: 40,
-            fontWeight: FontWeight.w500,
-            color: alarm.isEnabled ? kBrandTextPrimary : kBrandTextMuted,
-            height: 1.05,
-            letterSpacing: -1.2,
-            fontFeatures: [FontFeature.tabularFigures()],
-          ),
+          size: 35,
+          color: alarm.isEnabled ? kBrandTextPrimary : kBrandTextMuted,
         ),
-        if (alarm.label != null && alarm.label!.isNotEmpty) ...[
-          const SizedBox(width: kSpace3),
-          Flexible(
-            child: Text(
-              alarm.label!,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: alarm.isEnabled ? kBrandTextSecondary : kBrandTextMuted,
-                overflow: TextOverflow.ellipsis,
-              ),
+        if (alarm.label != null && alarm.label!.isNotEmpty)
+          Text(
+            alarm.label!,
+            style: const TextStyle(
+              fontSize: 14,
+              color: kBrandTextSecondary,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        ],
       ],
     );
   }

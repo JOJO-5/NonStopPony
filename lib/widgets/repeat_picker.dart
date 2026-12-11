@@ -91,7 +91,9 @@ class _RepeatPickerState extends State<RepeatPicker> {
               return GestureDetector(
                 onTap: () => _toggle(day),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : kMotionFast,
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
@@ -141,7 +143,9 @@ class _QuickSelectChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : kMotionFast,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
           color: isActive ? _kSelectedBg : _kUnselectedBg,

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/alarm_info.dart';
 import '../providers/alarm_provider.dart';
 import '../widgets/repeat_picker.dart';
+import '../widgets/dial_interface.dart';
 import '../screens/ringtone_picker_screen.dart';
 import '../app.dart';
 
@@ -151,70 +152,59 @@ class _AddEditAlarmScreenState extends State<AddEditAlarmScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ── Roller-style time picker ───────────────────
-                  _SectionCard(
+                  DialPlate(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text(
-                          '\u65f6\u95f4',
+                          '响铃时间',
                           style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: kBrandTextSecondary,
+                            color: kDialMark,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: kSpace4),
+                        DialReadout(timeStr, size: 42),
+                        const SizedBox(height: kSpace2),
                         SizedBox(
-                          height: 200,
+                          height: 146,
                           child: Row(
                             children: [
-                              // Hour wheel
                               Expanded(
-                                child: _TimeWheel(
-                                  controller: _hourController,
-                                  itemCount: 24,
-                                  initialValue: _hour,
-                                  onSelectedItemChanged: (index) {
-                                    setState(() => _hour = index);
-                                  },
-                                ),
-                              ),
-                              // Colon separator
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                child: Text(
-                                  ':',
-                                  style: TextStyle(
-                                    fontSize: 36,
-                                    fontWeight: FontWeight.w300,
-                                    color: kBrandCopper,
-                                    height: 1.0,
+                                child: Semantics(
+                                  label: '小时',
+                                  child: _TimeWheel(
+                                    controller: _hourController,
+                                    itemCount: 24,
+                                    initialValue: _hour,
+                                    onDark: true,
+                                    onSelectedItemChanged: (index) {
+                                      setState(() => _hour = index);
+                                    },
                                   ),
                                 ),
                               ),
-                              // Minute wheel
+                              const Text(
+                                ':',
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  color: kDialMark,
+                                ),
+                              ),
                               Expanded(
-                                child: _TimeWheel(
-                                  controller: _minuteController,
-                                  itemCount: 60,
-                                  initialValue: _minute,
-                                  onSelectedItemChanged: (index) {
-                                    setState(() => _minute = index);
-                                  },
+                                child: Semantics(
+                                  label: '分钟',
+                                  child: _TimeWheel(
+                                    controller: _minuteController,
+                                    itemCount: 60,
+                                    initialValue: _minute,
+                                    onDark: true,
+                                    onSelectedItemChanged: (index) {
+                                      setState(() => _minute = index);
+                                    },
+                                  ),
                                 ),
                               ),
                             ],
-                          ),
-                        ),
-                        const SizedBox(height: kSpace2),
-                        Text(
-                          timeStr,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: kBrandTextSecondary,
-                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
@@ -395,32 +385,36 @@ class _AddEditAlarmScreenState extends State<AddEditAlarmScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const _SectionLabel(label: '铃声'),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _ringtone == 'default'
-                                      ? Icons.music_note_rounded
-                                      : Icons.audio_file_rounded,
-                                  size: 16,
-                                  color: kBrandCopper,
-                                ),
-                                const SizedBox(width: kSpace1),
-                                Text(
-                                  _ringtoneTitle,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    color: kBrandTextSecondary,
+                            const SizedBox(width: kSpace2),
+                            Flexible(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _ringtone == 'default'
+                                        ? Icons.music_note_rounded
+                                        : Icons.audio_file_rounded,
+                                    size: 16,
+                                    color: kBrandCopper,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(width: kSpace1),
-                                const Icon(
-                                  Icons.chevron_right,
-                                  color: kBrandOutline,
-                                  size: 18,
-                                ),
-                              ],
+                                  const SizedBox(width: kSpace1),
+                                  Flexible(
+                                    child: Text(
+                                      _ringtoneTitle,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        color: kBrandTextSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: kSpace1),
+                                  const Icon(
+                                    Icons.chevron_right,
+                                    color: kBrandOutline,
+                                    size: 18,
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -478,58 +472,20 @@ class _AddEditAlarmScreenState extends State<AddEditAlarmScreen> {
               ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(
               kSpace5,
               kSpace2,
               kSpace5,
               kSpace3,
             ),
-            decoration: BoxDecoration(
-              color: kBrandWarmBg,
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x142D1B0E),
-                  blurRadius: 14,
-                  offset: Offset(0, -4),
-                ),
-              ],
-            ),
             child: SizedBox(
-              height: 52,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: _saving ? null : kCopperGradient,
-                  color: _saving ? kBrandCopper.withValues(alpha: 0.5) : null,
-                  borderRadius: BorderRadius.circular(kRadiusMd),
-                  boxShadow: _saving ? const [] : kShadowGlow,
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: _saving ? null : _save,
-                    borderRadius: BorderRadius.circular(kRadiusMd),
-                    child: Center(
-                      child: _saving
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              '保存',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
+              width: double.infinity,
+              child: DialAction(
+                label: _saving ? '正在保存…' : '保存',
+                icon: _saving ? Icons.more_horiz : Icons.check,
+                onPressed: _saving ? null : _save,
               ),
             ),
           ),
@@ -549,22 +505,25 @@ class _TimeWheel extends StatelessWidget {
   final FixedExtentScrollController controller;
   final int itemCount;
   final int initialValue;
+  final bool onDark;
   final ValueChanged<int> onSelectedItemChanged;
 
   const _TimeWheel({
     required this.controller,
     required this.itemCount,
     required this.initialValue,
+    this.onDark = false,
     required this.onSelectedItemChanged,
   });
 
   @override
   Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
     return NotificationListener<ScrollNotification>(
       onNotification: (_) => true, // Suppress overscroll glow
       child: CupertinoPicker(
         scrollController: controller,
-        itemExtent: 46,
+        itemExtent: scaler.scale(28) * 1.18 + 12,
         diameterRatio: 1.2,
         squeeze: 1.0,
         useMagnifier: true,
@@ -572,11 +531,13 @@ class _TimeWheel extends StatelessWidget {
         offAxisFraction: 0.0,
         looping: true,
         selectionOverlay: CupertinoPickerDefaultSelectionOverlay(
-          background: kBrandCopper.withValues(alpha: 0.08),
+          background: (onDark ? kDialMark : kBrandCopper).withValues(
+            alpha: 0.16,
+          ),
         ),
         onSelectedItemChanged: onSelectedItemChanged,
         children: List<Widget>.generate(itemCount, (index) {
-          return _WheelItem(value: index, total: itemCount);
+          return _WheelItem(value: index, onDark: onDark);
         }),
       ),
     );
@@ -588,9 +549,9 @@ class _TimeWheel extends StatelessWidget {
 /// distinction between the selected row and its neighbours.
 class _WheelItem extends StatelessWidget {
   final int value;
-  final int total;
+  final bool onDark;
 
-  const _WheelItem({required this.value, required this.total});
+  const _WheelItem({required this.value, required this.onDark});
 
   @override
   Widget build(BuildContext context) {
@@ -600,7 +561,8 @@ class _WheelItem extends StatelessWidget {
         style: TextStyle(
           fontSize: 28,
           fontWeight: FontWeight.w400,
-          color: kBrandTextPrimary,
+          color: onDark ? kDialLight : kBrandTextPrimary,
+          fontFamily: 'monospace',
           letterSpacing: -0.5,
         ),
       ),
@@ -637,12 +599,15 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: kBrandTextPrimary,
+    return Semantics(
+      header: true,
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+          color: kBrandCopperDeep,
+        ),
       ),
     );
   }
@@ -758,12 +723,14 @@ class _TaskTypeChip extends StatelessWidget {
               color: selected ? kBrandCopper : kBrandTextSecondary,
             ),
             const SizedBox(width: kSpace1),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? kBrandCopper : kBrandTextSecondary,
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? kBrandCopper : kBrandTextSecondary,
+                ),
               ),
             ),
           ],

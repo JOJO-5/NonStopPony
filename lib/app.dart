@@ -14,21 +14,21 @@ import 'services/alarm_notification_service.dart';
 const kAppVersion = 'v2.0.8';
 
 // Core brand colors
-const kBrandCopper = Color(0xFFD4794A);
-const kBrandCopperDeep = Color(0xFFB85E32);
+const kBrandCopper = Color(0xFFA45332);
+const kBrandCopperDeep = Color(0xFF844022);
 const kBrandBrown = Color(0xFF2D1B0E);
-const kBrandWarmBg = Color(0xFFF9F5F0);
-const kBrandSurface = Color(0xFFFFFFFF);
-const kBrandSurfaceAlt = Color(0xFFF3EFEA);
+const kBrandWarmBg = Color(0xFFF5EEE3);
+const kBrandSurface = Color(0xFFFFFBF3);
+const kBrandSurfaceAlt = Color(0xFFEDE1D1);
 const kBrandTextPrimary = Color(0xFF2D1B0E);
-const kBrandTextSecondary = Color(0xFF8E7B6A);
+const kBrandTextSecondary = Color(0xFF665245);
 const kBrandTextMuted = Color(0xFF6B594B);
 const kBrandCopperAction = Color(0xFF9E4827);
 const kBrandOutline = Color(0xFFD4C8B8);
 const kBrandOutlineVariant = Color(0xFFEAE0D5);
 
 // Semantic
-const kSemanticSuccess = Color(0xFF4CAF50);
+const kSemanticSuccess = Color(0xFF377050);
 const kSemanticError = Color(0xFFE85A5A);
 const kSemanticWarning = Color(0xFFF59E0B);
 
@@ -107,11 +107,11 @@ class AlarmClockApp extends StatelessWidget {
       onPrimary: Colors.white,
       primaryContainer: const Color(0xFFFFEDE0),
       onPrimaryContainer: kBrandCopperDeep,
-      secondary: const Color(0xFF8E7B6A),
+      secondary: const Color(0xFF665245),
       onSecondary: Colors.white,
       surface: kBrandSurface,
       surfaceContainerLowest: kBrandWarmBg,
-      surfaceContainerLow: const Color(0xFFF3EFEA),
+      surfaceContainerLow: const Color(0xFFEDE1D1),
       onSurface: kBrandTextPrimary,
       onSurfaceVariant: kBrandTextSecondary,
       outline: kBrandOutline,

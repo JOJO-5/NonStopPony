@@ -12,9 +12,12 @@ import 'package:alarm_clock/providers/stopwatch_provider.dart';
 import 'package:alarm_clock/providers/timer_provider.dart';
 import 'package:alarm_clock/screens/add_edit_alarm_screen.dart';
 import 'package:alarm_clock/screens/alarm_list_screen.dart';
+import 'package:alarm_clock/screens/alarm_fullscreen_screen.dart';
 import 'package:alarm_clock/screens/home_screen.dart';
 import 'package:alarm_clock/widgets/alarm_tile.dart';
 import 'package:alarm_clock/widgets/repeat_picker.dart';
+import 'package:alarm_clock/widgets/dial_interface.dart';
+import 'package:alarm_clock/widgets/tasks/math_challenge.dart';
 
 AlarmInfo makeAlarm({int id = 1, int hour = 7, int minute = 30}) =>
     AlarmInfo.create(
@@ -156,6 +159,7 @@ void main() {
   Future<void> pumpNarrowHome(
     WidgetTester tester, {
     double textScale = 1,
+    bool reduceMotion = false,
     NavigatorObserver? observer,
     FakeAlarmProvider? provider,
   }) async {
@@ -179,9 +183,10 @@ void main() {
         ],
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: reduceMotion,
+            ),
             child: child!,
           ),
           navigatorObservers: [if (observer != null) observer],
@@ -225,42 +230,157 @@ void main() {
       expect(observer.pushes, beforeTap + 1);
     },
   );
-  testWidgets('360 dp edit page wraps the weekdays and preserves selection', (
+  for (final scale in [1.5, 2.0]) {
+    testWidgets(
+      '360 dp edit page at ${(scale * 100).round()}% wraps weekdays and preserves selection',
+      (tester) async {
+        final provider = FakeAlarmProvider()..value = [makeAlarm()];
+        await pumpNarrowHome(tester, textScale: scale, provider: provider);
+        await tester.ensureVisible(find.byType(AlarmTile));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(AlarmTile));
+        await tester.pumpAndSettle();
+        expect(find.byType(AddEditAlarmScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        final picker = find.byType(RepeatPicker);
+        final workdays = find.descendant(
+          of: picker,
+          matching: find.text('工作日'),
+        );
+        final monday = find.descendant(of: picker, matching: find.text('一'));
+        final sunday = find.descendant(of: picker, matching: find.text('日'));
+        await tester.ensureVisible(workdays);
+        await tester.pumpAndSettle();
+        await tester.tap(workdays);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(sunday).dy,
+          greaterThan(tester.getTopLeft(monday).dy),
+        );
+
+        await tester.ensureVisible(sunday);
+        await tester.pumpAndSettle();
+        expect(sunday.hitTestable(), findsOneWidget);
+        await tester.tap(sunday);
+        await tester.pumpAndSettle();
+        final save = find.text('保存');
+        await tester.ensureVisible(save);
+        await tester.pumpAndSettle();
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+
+        expect(provider.updated?.weekdays, [1, 2, 3, 4, 5, 7]);
+        expect(provider.updated?.repeatType, RepeatType.custom);
+        expect(provider.updated?.id, 1);
+      },
+    );
+  }
+
+  testWidgets('tab navigation and timing controls remain usable at 200%', (
     tester,
   ) async {
-    final provider = FakeAlarmProvider()..value = [makeAlarm()];
-    await pumpNarrowHome(tester, provider: provider);
-    await tester.tap(find.byType(AlarmTile));
+    await pumpNarrowHome(tester, textScale: 2, reduceMotion: true);
+
+    Future<void> openTab(String label) async {
+      final tab = find.text(label).hitTestable();
+      expect(tab, findsOneWidget);
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    // The selected capsule responds immediately under reduced motion.
+    expect(
+      tester
+          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+          .any((widget) => widget.duration == Duration.zero),
+      isTrue,
+    );
+    await openTab('日程');
+    expect(find.text('工作与休息'), findsOneWidget);
+    await tester.tap(find.byTooltip('下个月'));
     await tester.pumpAndSettle();
-    expect(find.byType(AddEditAlarmScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    final picker = find.byType(RepeatPicker);
-    final workdays = find.descendant(of: picker, matching: find.text('工作日'));
-    final monday = find.descendant(of: picker, matching: find.text('一'));
-    final sunday = find.descendant(of: picker, matching: find.text('日'));
-    await tester.ensureVisible(workdays);
+    await openTab('计时');
+    final preset = find.text('1分钟');
+    await tester.ensureVisible(preset);
     await tester.pumpAndSettle();
-    await tester.tap(workdays);
+    await tester.tap(preset);
     await tester.pumpAndSettle();
-    expect(
-      tester.getTopLeft(sunday).dy,
-      greaterThan(tester.getTopLeft(monday).dy),
+    expect(find.text('00:01:00'), findsOneWidget);
+
+    await openTab('秒表');
+    expect(find.byType(DialPlate), findsOneWidget);
+    await tester.tap(find.text('开始'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('计次').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('停止'));
+    await tester.pumpAndSettle();
+    expect(find.text('继续'), findsOneWidget);
+
+    await openTab('设置');
+    expect(find.text('系统授权'), findsOneWidget);
+    await tester.ensureVisible(find.text('精确闹钟权限'));
+    await tester.pumpAndSettle();
+    expect(find.text('精确闹钟权限').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('lock screen keeps separate labelled actions at 200%', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(1080, 1920);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(2),
+            disableAnimations: true,
+          ),
+          child: child!,
+        ),
+        home: const AlarmFullScreenScreen(alarmId: 1, label: '工作日早起闹钟'),
+      ),
     );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    final snooze = find.widgetWithText(DialAction, '稍后提醒');
+    final stop = find.widgetWithText(DialAction, '关闭闹钟');
+    await tester.ensureVisible(snooze);
+    expect(snooze.hitTestable(), findsOneWidget);
+    await tester.ensureVisible(stop);
+    expect(stop.hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(stop).dy,
+      greaterThan(tester.getTopLeft(snooze).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('math dismissal still requires three correct answers', (
+    tester,
+  ) async {
+    var dismissals = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: MathChallenge(onSolved: () => dismissals++)),
+      ),
+    );
+    final question = RegExp(r'(\d+) \+ (\d+) = \?');
+    final field = find.byType(TextField);
+    await tester.enterText(field, '0');
+    await tester.pump();
+    expect(dismissals, 0);
 
-    await tester.ensureVisible(sunday);
-    await tester.pumpAndSettle();
-    expect(sunday.hitTestable(), findsOneWidget);
-    await tester.tap(sunday);
-    await tester.pumpAndSettle();
-    final save = find.text('保存');
-    await tester.ensureVisible(save);
-    await tester.pumpAndSettle();
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-
-    expect(provider.updated?.weekdays, [1, 2, 3, 4, 5, 7]);
-    expect(provider.updated?.repeatType, RepeatType.custom);
-    expect(provider.updated?.id, 1);
+    for (var solved = 0; solved < 3; solved++) {
+      final data = tester.widget<Text>(find.textContaining(question)).data!;
+      final match = question.firstMatch(data)!;
+      final answer = int.parse(match.group(1)!) + int.parse(match.group(2)!);
+      await tester.enterText(field, '$answer');
+      await tester.pump();
+      expect(dismissals, solved == 2 ? 1 : 0);
+    }
   });
 }
