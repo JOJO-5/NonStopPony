@@ -21,7 +21,7 @@ def tap(label, retries=6):
                 print("UI:", [(n.get('package'),n.get('text'),n.get('content-desc')) for n in nodes if n.get('text') or n.get('content-desc')][:50],flush=True)
             for n in nodes:
                 name=n.get('content-desc','')+' '+n.get('text','')
-                if label in name and (n.get('package') == pkg or label in ('Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过')):
+                if (label.casefold() == n.get('text','').strip().casefold() or label in n.get('content-desc','')) and (n.get('package') == pkg or label in ('Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过')):
                     x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
                     if X>x and Y>y:
                         shell('input','tap',str((x+X)//2),str((y+Y)//2))
@@ -44,6 +44,10 @@ try:
     shell('wm','density','280')
     shell('input','keyevent','224')
     shell('wm','dismiss-keyguard')
+    # Record the test prerequisite explicitly. Grant on this test emulator
+    # before startup so the first-run system dialog cannot intercept Flutter.
+    shell('dumpsys','deviceidle','whitelist','+'+pkg)
+    print('Battery optimization exception for this test:',shell('dumpsys','deviceidle','whitelist').count(pkg),flush=True)
     time.sleep(6)
     shell('settings','put','global','auto_time','0')
     shell('settings','put','global','auto_time_zone','0')
@@ -52,7 +56,7 @@ try:
     print('Guest clock',shell('date'),flush=True)
     run('adb','logcat','-c')
     print(shell('am','start','-W','-n',pkg+'/.MainActivity'),flush=True)
-    for i in range(4):
+    for i in range(10):
         if tap('添加闹钟',1): break
         print("Foreground:",[l for l in shell('dumpsys','window').splitlines() if 'mCurrentFocus' in l][:1],flush=True)
         for system_label in ['Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过']:
