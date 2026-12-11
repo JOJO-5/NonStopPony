@@ -1,7 +1,7 @@
-name: Alarm release candidate build and tests
+name: Android in-app updater build and tests
 on:
   push:
-    branches: [verify/exact-alarm-permission-ui]
+    branches: [verify/in-app-updater-build]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 1359b527a83267657aceb2ba1393ffa06a390cd0
+          ref: b3a54ffc1ca18590bae5acd67b0a18f5fd0c9666
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -53,7 +53,7 @@ jobs:
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: NonStopPony-x86_64-rc-1359b52
+          name: NonStopPony-x86_64-updater-b3a54ff
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/SHA256SUMS
