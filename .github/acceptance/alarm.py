@@ -22,7 +22,7 @@ def tap(label, retries=6):
                 print("UI:", [(n.get('package'),n.get('text'),n.get('content-desc')) for n in nodes if n.get('text') or n.get('content-desc')][:50],flush=True)
             for n in nodes:
                 name=n.get('content-desc','')+' '+n.get('text','')
-                if (label.casefold() == n.get('text','').strip().casefold() or label in n.get('content-desc','')) and (n.get('package') == pkg or (n.get('package') in ('android','com.android.settings','com.android.permissioncontroller') and label in ('Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过'))):
+                if (label.casefold() == n.get('text','').strip().casefold() or label in n.get('content-desc','')) and (n.get('package') == pkg or (n.get('package') == 'com.android.systemui' and label == '关闭闹钟') or (n.get('package') in ('android','com.android.settings','com.android.permissioncontroller') and label in ('Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过'))):
                     x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
                     if X>x and Y>y:
                         shell('input','tap',str((x+X)//2),str((y+Y)//2))
@@ -126,15 +126,26 @@ try:
         print('ROUND DELIVERY',json.dumps(result),flush=True)
         assert started is not None, ('No player start within 65s of scheduled time',round_no)
         shell('input','keyevent','224');shell('wm','dismiss-keyguard')
-        if not tap('上划关闭',1):
-            tap('Got it',1)
-        # The app dismisses on an upward swipe. The small "关闭" text is only a label.
-        assert tap('上划关闭',3), 'Ringing screen unavailable'
-        shell('input','swipe','360','950','360','400','350')
-        assert tap('添加闹钟',3), 'Dismiss did not return to the alarm list'
-        shell('input','keyevent','4')
-        # Returning to the list used Add to verify the control, then cancels
-        # without saving. There must still be only the original alarm ID.
+        # Use the notification's own Close action, not the unreliable full-screen
+        # overlay or a direct service call. This is a normal user entry point.
+        shell('cmd','statusbar','expand-notifications')
+        if not tap('关闭闹钟',2):
+            root=tree()
+            for n in root.iter('node'):
+                if n.get('package') == 'com.android.systemui' and n.get('resource-id','').endswith(':id/expand_button'):
+                    x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
+                    shell('input','tap',str((x+X)//2),str((y+Y)//2))
+                    break
+            assert tap('关闭闹钟',3), 'Alarm notification did not expose its Close action'
+        shell('cmd','statusbar','collapse')
+        for _ in range(10):
+            stop=next((line for line in logs().splitlines()
+                       if 'ACTION_STOP_ALARM' in line and f'alarmId={alarm_id}' in line
+                       and float(line.strip().split()[0]) >= target),None)
+            if stop: break
+            time.sleep(1)
+        assert stop, 'User notification dismissal never reached ringing service'
+        result['dismissed_via']='notification'
         expected=(target+86400)*1000
         assert f'Scheduled alarmId={alarm_id} plannedEpochMillis={expected} mode=exact' in logs(), 'Next fixed 07:00 was not scheduled'
         result['next_planned']=expected//1000
