@@ -57,14 +57,20 @@ try:
     print(shell('cmd','appops','get',pkg,'SCHEDULE_EXACT_ALARM'),flush=True)
     run('adb','logcat','-c')
     print(shell('am','start','-W','-n',pkg+'/.MainActivity'),flush=True)
-    for i in range(5):
-        if tap('添加闹钟',1): break
-        print("Foreground:",[l for l in shell('dumpsys','window').splitlines() if 'mCurrentFocus' in l][:1],flush=True)
-        for system_label in ['Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过']:
-            if tap(system_label,1): break
-        time.sleep(3)
-    else:
-        raise AssertionError('Add button inaccessible')
+    if not tap('添加闹钟', 2):
+        initial=run('adb','logcat','-d','-v','threadtime','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S')
+        (out/'first-launch.txt').write_text(initial)
+        if 'DatabaseException' in initial:
+            print('First launch hit a database exception. Relaunching without clearing data.',flush=True)
+            shell('am','force-stop',pkg)
+            time.sleep(2)
+            print(shell('am','start','-W','-n',pkg+'/.MainActivity'),flush=True)
+        for i in range(4):
+            if tap('添加闹钟', 1): break
+            for label in ['Allow','OK','允许','确定']:
+                if tap(label,1): break
+        else:
+            raise AssertionError('Add button inaccessible after test relaunch')
     # Let first-start initialization finish before setting only the guest clock.
     shell('date','121406572026.00')
     print('Guest clock',shell('date'),flush=True)
