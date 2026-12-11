@@ -58,21 +58,20 @@ class _RepeatPickerState extends State<RepeatPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Quick-select row
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             _QuickSelectChip(
               label: '每天',
               isActive: _listEquals(widget.selectedDays, _kAllDays),
               onTap: () => _setDays(_kAllDays),
             ),
-            const SizedBox(width: 8),
             _QuickSelectChip(
               label: '工作日',
               isActive: _listEquals(widget.selectedDays, _kWorkdays),
               onTap: () => _setDays(_kWorkdays),
             ),
-            const SizedBox(width: 8),
             _QuickSelectChip(
               label: '周末',
               isActive: _listEquals(widget.selectedDays, _kWeekend),
@@ -81,33 +80,37 @@ class _RepeatPickerState extends State<RepeatPicker> {
           ],
         ),
         const SizedBox(height: 12),
-        // Day circles
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: _kAllDays.map((day) {
-            final selected = _isSelected(day);
-            return GestureDetector(
-              onTap: () => _toggle(day),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: selected ? _kSelectedBg : _kUnselectedBg,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _kDayLabels[day]!,
-                  style: TextStyle(
-                    color: selected ? _kSelectedText : _kUnselectedText,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 4,
+            runSpacing: 8,
+            children: _kAllDays.map((day) {
+              final selected = _isSelected(day);
+              return GestureDetector(
+                onTap: () => _toggle(day),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: selected ? _kSelectedBg : _kUnselectedBg,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    _kDayLabels[day]!,
+                    style: TextStyle(
+                      color: selected ? _kSelectedText : _kUnselectedText,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-            );
-          }).toList(),
+              );
+            }).toList(),
+          ),
         ),
       ],
     );

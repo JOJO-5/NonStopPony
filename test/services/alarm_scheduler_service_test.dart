@@ -47,6 +47,17 @@ void main() {
         expect(result!.day, now.day);
       });
 
+      test('late Friday delivery preserves the next configured weekday time', () async {
+        final alarm = AlarmInfo.create(
+          hour: 7, minute: 0, repeatType: RepeatType.custom,
+          weekdays: [DateTime.monday, DateTime.friday],
+        );
+        final next = await AlarmSchedulerService.calculateNextTrigger(
+          alarm, from: DateTime(2026, 12, 11, 7, 8),
+        );
+        expect(next, DateTime(2026, 12, 14, 7));
+      });
+
       test('daily: returns today or tomorrow based on time', () async {
         final now = DateTime.now();
         final alarmTimeNow = DateTime(now.year, now.month, now.day, now.hour, now.minute);

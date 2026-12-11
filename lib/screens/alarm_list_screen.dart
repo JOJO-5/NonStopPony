@@ -225,7 +225,9 @@ class _AlarmListScreenState extends State<AlarmListScreen>
                     ],
                   ),
                   const SizedBox(height: kSpace4),
-                  Row(
+                  Wrap(
+                    spacing: kSpace2,
+                    runSpacing: kSpace2,
                     children: [
                       _HeroPill(
                         icon: isSingleWeek
@@ -236,8 +238,7 @@ class _AlarmListScreenState extends State<AlarmListScreen>
                             ? kBrandCopperDeep
                             : kSemanticSuccess,
                       ),
-                      if (_todayHoliday != null) ...[
-                        const SizedBox(width: kSpace2),
+                      if (_todayHoliday != null)
                         _HeroPill(
                           icon: _todayHoliday!.isHoliday
                               ? Icons.beach_access_rounded
@@ -249,7 +250,6 @@ class _AlarmListScreenState extends State<AlarmListScreen>
                               ? kSemanticSuccess
                               : kBrandCopperDeep,
                         ),
-                      ],
                     ],
                   ),
                 ],
@@ -423,7 +423,12 @@ class _NextAlarmSummary extends StatelessWidget {
             ),
           ),
           SizedBox(width: 8),
-          Text('正在查找下一次响铃', style: TextStyle(fontSize: 13, color: kBrandBrown)),
+          Flexible(
+            child: Text(
+              '正在查找下一次响铃',
+              style: TextStyle(fontSize: 13, color: kBrandBrown),
+            ),
+          ),
         ],
       );
     }
@@ -551,12 +556,14 @@ class _HeroPill extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: color),
           const SizedBox(width: 5),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: color,
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
             ),
           ),
         ],
@@ -625,8 +632,12 @@ class _EmptyHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: kSpace8),
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.symmetric(
+          horizontal: kSpace8,
+          vertical: kSpace3,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

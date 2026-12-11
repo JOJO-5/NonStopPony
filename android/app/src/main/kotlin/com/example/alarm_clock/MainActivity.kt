@@ -1,5 +1,7 @@
 package com.example.alarm_clock
 
+import android.app.AlarmManager
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -77,6 +79,38 @@ class MainActivity : FlutterActivity() {
                     }
                     startActivity(intent)
                     result.success(null)
+                }
+                "canScheduleExactAlarms" -> {
+                    val manager = getSystemService(AlarmManager::class.java)
+                    if (manager == null) {
+                        result.error("ALARM_SERVICE_UNAVAILABLE", "AlarmManager is unavailable", null)
+                    } else {
+                        result.success(
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                                manager.canScheduleExactAlarms()
+                        )
+                    }
+                }
+                "openExactAlarmSettings" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                        result.success(false)
+                    } else {
+                        val manager = getSystemService(AlarmManager::class.java)
+                        if (manager == null || manager.canScheduleExactAlarms()) {
+                            result.success(false)
+                        } else {
+                            try {
+                                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                    data = Uri.fromParts("package", packageName, null)
+                                })
+                                result.success(true)
+                            } catch (e: ActivityNotFoundException) {
+                                result.success(false)
+                            } catch (e: SecurityException) {
+                                result.success(false)
+                            }
+                        }
+                    }
                 }
                 "isIgnoringBatteryOptimizations" -> {
                     val pm = getSystemService(POWER_SERVICE) as PowerManager
@@ -190,6 +224,7 @@ class MainActivity : FlutterActivity() {
 
         // Alarm scheduler channel: schedule/cancel exact alarms via AlarmManager
         AlarmScheduler.register(flutterEngine, this)
+        AlarmDatabaseOpenGate.register(flutterEngine)
 
         // Timer background channel: schedule/cancel native timer alarms + stop ringing
         MethodChannel(
