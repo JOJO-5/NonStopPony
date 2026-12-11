@@ -35,6 +35,7 @@ def tap(label):
     adb('input','tap',str((x+x1)//2),str((y+y1)//2))
     time.sleep(.8)
 try:
+    time.sleep(15)
     assert adb('getprop','sys.boot_completed')=='1'
     assert 'Success' in run('adb','install','-g','apk/app-debug.apk')
     adb('settings','put','global','hide_error_dialogs','1')
@@ -44,6 +45,7 @@ try:
     adb('wm','dismiss-keyguard')
     adb('dumpsys','deviceidle','whitelist','+'+pkg)
     adb('cmd','appops','set',pkg,'SCHEDULE_EXACT_ALARM','allow')
+    time.sleep(4)
     run('adb','logcat','-c')
     print('Clean install first launch:',adb('am','start','-W','-n',pkg+'/.MainActivity'))
     for _ in range(4):
@@ -111,6 +113,9 @@ try:
     else:
         print('The app wake/ringing is verified, but the full-screen labels were not exposed to automation.',flush=True)
 finally:
-    (out/'final.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=20))
-    (out/'app-log.txt').write_text(run('adb','logcat','-d','-v','threadtime','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S'))
-    print((out/'app-log.txt').read_text()[-23000:])
+    try:
+        (out/'final.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=20))
+        (out/'app-log.txt').write_text(run('adb','logcat','-d','-v','threadtime','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S'))
+        print((out/'app-log.txt').read_text()[-23000:])
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        (out/'adb-failure.txt').write_text(str(error))
