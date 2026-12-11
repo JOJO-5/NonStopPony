@@ -13,6 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         scenario: [glass-preview]
+        renderer: [swiftshader_indirect, off]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,11 +34,11 @@ jobs:
           profile: Nexus 5X
           cores: 4
           ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -no-metrics
+          emulator-options: -no-window -gpu ${{ matrix.renderer }} -no-snapshot -no-boot-anim -noaudio -no-metrics
           disable-animations: true
           script: python3 -u .github/acceptance/${{ matrix.scenario }}.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evidence-${{ matrix.scenario }}
+          name: evidence-${{ matrix.scenario }}-${{ matrix.renderer }}
           path: evidence

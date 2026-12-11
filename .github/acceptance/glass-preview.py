@@ -40,9 +40,11 @@ sh('dumpsys','deviceidle','whitelist','+'+package)
 sh('cmd','appops','set',package,'SCHEDULE_EXACT_ALARM','allow')
 call('logcat','-c')
 try:
-    sh('am','start','-W','-n',package+'/.MainActivity')
+    sh('am','start','-n',package+'/.MainActivity')
     time.sleep(7)
     # First screenshot comes before any extra navigation or recording.
+    if tap_label('ALLOW'):
+        time.sleep(2)
     snap('01-liquid-glass-home')
     if tap_label('添加闹钟'):
         time.sleep(1)
