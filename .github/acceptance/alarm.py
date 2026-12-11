@@ -9,6 +9,7 @@ def run(*args):
 def shell(*args):
     return run('adb','shell',*args)
 def tree():
+    shell('rm','-f','/sdcard/window.xml')
     shell('uiautomator','dump','/sdcard/window.xml')
     return ET.fromstring(run('adb','exec-out','cat','/sdcard/window.xml'))
 def tap(label, retries=6):
@@ -52,17 +53,21 @@ try:
     shell('settings','put','global','auto_time','0')
     shell('settings','put','global','auto_time_zone','0')
     shell('setprop','persist.sys.timezone','UTC')
-    shell('date','121406572026.00')
-    print('Guest clock',shell('date'),flush=True)
+    shell('cmd','appops','set',pkg,'SCHEDULE_EXACT_ALARM','allow')
+    print(shell('cmd','appops','get',pkg,'SCHEDULE_EXACT_ALARM'),flush=True)
     run('adb','logcat','-c')
     print(shell('am','start','-W','-n',pkg+'/.MainActivity'),flush=True)
-    for i in range(10):
+    for i in range(5):
         if tap('添加闹钟',1): break
         print("Foreground:",[l for l in shell('dumpsys','window').splitlines() if 'mCurrentFocus' in l][:1],flush=True)
         for system_label in ['Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过']:
             if tap(system_label,1): break
+        time.sleep(3)
     else:
         raise AssertionError('Add button inaccessible')
+    # Let first-start initialization finish before setting only the guest clock.
+    shell('date','121406572026.00')
+    print('Guest clock',shell('date'),flush=True)
     assert tap('一次性'), 'Repeat menu inaccessible'
     assert tap('每天'), 'Daily option inaccessible'
     assert tap('保存'), 'Save inaccessible'
@@ -98,7 +103,10 @@ try:
     assert re.search('Scheduled alarmId='+alarm_id+' plannedEpochMillis='+str(expected),logs())
     print('Next daily alarm verified',expected,flush=True)
 finally:
-    print(run('adb','logcat','-d','-t','450','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S')[-14000:],flush=True)
+    (out/'screen.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=20))
+    startup=run('adb','logcat','-d','-v','threadtime','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S')
+    (out/'startup.txt').write_text(startup)
+    print(startup[-18000:],flush=True)
     if (out/'last-ui.xml').exists():
         r=ET.parse(out/'last-ui.xml')
         print('Last UI',[(n.get('package'),n.get('class'),n.get('resource-id'),n.get('text'),n.get('content-desc')) for n in r.iter('node')][:40],flush=True)
