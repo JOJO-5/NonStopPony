@@ -625,8 +625,12 @@ class _EmptyHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: kSpace8),
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.symmetric(
+          horizontal: kSpace8,
+          vertical: kSpace3,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
