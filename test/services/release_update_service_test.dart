@@ -22,10 +22,16 @@ Map<String, dynamic> release() => {
 
 ReleaseUpdate? select(
   Map<String, dynamic> json, {
-  int installed = 2009,
+  int installed = 4009,
+  String installedVersion = '2.0.7',
   List<String> abis = const ['arm64-v8a', 'armeabi-v7a'],
 }) =>
-    ReleaseUpdate.fromGitHub(json, installedCode: installed, deviceAbis: abis);
+    ReleaseUpdate.fromGitHub(
+      json,
+      installedCode: installed,
+      installedVersionName: installedVersion,
+      deviceAbis: abis,
+    );
 
 Matcher rejects(String code) => throwsA(
   isA<ReleaseUpdateException>().having((error) => error.code, 'code', code),
@@ -35,7 +41,7 @@ void main() {
   test('decodes the official build tag, digest and encoded asset URL', () {
     final update = select(release())!;
     expect(update.versionName, '2.0.8');
-    expect(update.versionCode, 2010);
+    expect(update.versionCode, 4010);
     expect(update.sha256, hash);
     expect(update.abi, 'arm64-v8a');
     expect(update.url.pathSegments[4], 'v2.0.8+2010');
@@ -43,17 +49,45 @@ void main() {
 
   test('respects device ABI order and ignores unknown architectures', () {
     expect(select(release(), abis: ['arm64-v8a', 'x86_64'])!.abi, 'arm64-v8a');
-    expect(select(release(), abis: ['x86_64', 'arm64-v8a'])!.abi, 'x86_64');
+    expect(select(release(), abis: ['x86_64', 'arm64-v8a'], installed: 6009)!.abi, 'x86_64');
     expect(
-      select(release(), abis: ['riscv64', 'armeabi-v7a'])!.abi,
+      select(release(), abis: ['riscv64', 'armeabi-v7a'], installed: 3009)!.abi,
       'armeabi-v7a',
     );
     expect(() => select(release(), abis: ['x86']), rejects('abi'));
   });
 
   test('does not offer same-version or downgrade builds', () {
-    expect(select(release(), installed: 2010), isNull);
-    expect(select(release(), installed: 2011), isNull);
+    expect(select(release(), installed: 4010), isNull);
+    expect(select(release(), installed: 4011), isNull);
+    expect(select(release(), installed: 2010, installedVersion: '2.0.8'), isNull);
+    expect(select(release(), installed: 2009, installedVersion: '2.0.9'), isNull);
+  });
+
+  test('matches actual version codes for each official split APK', () {
+    for (final entry in {
+      'armeabi-v7a': 3010,
+      'arm64-v8a': 4010,
+      'x86_64': 6010,
+    }.entries) {
+      final update = select(
+        release(),
+        installed: entry.value - 1,
+        abis: [entry.key],
+      )!;
+      expect(update.versionCode, entry.value);
+      expect(update.archiveArguments('/sample')['versionCode'], entry.value);
+    }
+    final rc = release()..['tag_name'] = 'v2.0.9+2011';
+    for (final asset in rc['assets'] as List) {
+      asset['browser_download_url'] = (asset['browser_download_url'] as String)
+          .replaceFirst('v2.0.8%2B2010', 'v2.0.9%2B2011');
+    }
+    expect(
+      select(rc, installed: 6010, installedVersion: '2.0.8', abis: ['x86_64'])
+          ?.versionCode,
+      6011,
+    );
   });
 
   test('declines draft and pre-release metadata', () {

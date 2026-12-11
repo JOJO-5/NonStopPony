@@ -46,11 +46,13 @@ internal class ReleaseInstaller(private val activity: MainActivity) {
             try {
                 when (call.method) {
                     "device" -> {
+                        val pkg = installed()
                         // The headless alarm engine never registers this channel.
                         if (!foreground) throw Rejected("unavailable")
                         cleanExpired()
                         result.success(mapOf(
-                            "versionCode" to versionCode(installed()),
+                            "versionCode" to versionCode(pkg),
+                            "versionName" to pkg.versionName,
                             "abis" to Build.SUPPORTED_ABIS.toList()
                         ))
                     }

@@ -26,7 +26,7 @@ class _Client extends ReleaseUpdateClient {
     if (offline) throw const SocketException('offline');
     return ReleaseUpdate(
       versionName: '2.0.8',
-      versionCode: 2010,
+      versionCode: 4010,
       abi: 'arm64-v8a',
       url: Uri.https('github.com', '/'),
       size: 8,
