@@ -10,8 +10,11 @@ import 'package:alarm_clock/providers/alarm_provider.dart';
 import 'package:alarm_clock/providers/schedule_provider.dart';
 import 'package:alarm_clock/providers/stopwatch_provider.dart';
 import 'package:alarm_clock/providers/timer_provider.dart';
+import 'package:alarm_clock/screens/add_edit_alarm_screen.dart';
 import 'package:alarm_clock/screens/alarm_list_screen.dart';
 import 'package:alarm_clock/screens/home_screen.dart';
+import 'package:alarm_clock/widgets/alarm_tile.dart';
+import 'package:alarm_clock/widgets/repeat_picker.dart';
 
 AlarmInfo makeAlarm({int id = 1, int hour = 7, int minute = 30}) =>
     AlarmInfo.create(
@@ -30,6 +33,7 @@ DateTime upcoming(int hour, int minute) {
 
 class FakeAlarmProvider extends AlarmProvider {
   List<AlarmInfo> value = [];
+  AlarmInfo? updated;
   Future<DateTime?> Function(AlarmInfo alarm)? resolve;
 
   @override
@@ -40,6 +44,11 @@ class FakeAlarmProvider extends AlarmProvider {
 
   @override
   Future<void> loadAlarms() async {}
+
+  @override
+  Future<void> updateAlarm(AlarmInfo alarm) async {
+    updated = alarm;
+  }
 
   @override
   Future<DateTime?> nextTrigger(AlarmInfo alarm, {overrides}) {
@@ -148,6 +157,7 @@ void main() {
     WidgetTester tester, {
     double textScale = 1,
     NavigatorObserver? observer,
+    FakeAlarmProvider? provider,
   }) async {
     tester.view.devicePixelRatio = 3;
     tester.view.physicalSize = const Size(1080, 1920);
@@ -159,7 +169,7 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider<AlarmProvider>(
-            create: (_) => FakeAlarmProvider(),
+            create: (_) => provider ?? FakeAlarmProvider(),
           ),
           ChangeNotifierProvider<ScheduleProvider>(
             create: (_) => FakeScheduleProvider(),
@@ -192,10 +202,12 @@ void main() {
   });
 
   testWidgets(
-    'enlarged text keeps the empty-state add button reachable by scrolling',
+    '200% text keeps the empty-state add button reachable by scrolling',
     (tester) async {
       final observer = _PushObserver();
-      await pumpNarrowHome(tester, textScale: 1.5, observer: observer);
+      await pumpNarrowHome(tester, textScale: 2, observer: observer);
+      final title = tester.element(find.text('战马闹钟'));
+      expect(MediaQuery.textScalerOf(title).scale(23), 46);
       expect(tester.takeException(), isNull);
 
       final emptyState = find.ancestor(
@@ -203,11 +215,9 @@ void main() {
         matching: find.byType(Scrollable),
       );
       final add = find.descendant(of: emptyState, matching: find.text('添加闹钟'));
-      expect(
-        tester.state<ScrollableState>(emptyState).position.maxScrollExtent,
-        greaterThan(0),
-      );
-      await tester.drag(emptyState, const Offset(0, -220));
+      final position = tester.state<ScrollableState>(emptyState).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      await tester.drag(emptyState, Offset(0, -position.maxScrollExtent - 40));
       await tester.pumpAndSettle();
       expect(add.hitTestable(), findsOneWidget);
       final beforeTap = observer.pushes;
@@ -215,4 +225,42 @@ void main() {
       expect(observer.pushes, beforeTap + 1);
     },
   );
+  testWidgets('360 dp edit page wraps the weekdays and preserves selection', (
+    tester,
+  ) async {
+    final provider = FakeAlarmProvider()..value = [makeAlarm()];
+    await pumpNarrowHome(tester, provider: provider);
+    await tester.tap(find.byType(AlarmTile));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddEditAlarmScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final picker = find.byType(RepeatPicker);
+    final workdays = find.descendant(of: picker, matching: find.text('工作日'));
+    final monday = find.descendant(of: picker, matching: find.text('一'));
+    final sunday = find.descendant(of: picker, matching: find.text('日'));
+    await tester.ensureVisible(workdays);
+    await tester.pumpAndSettle();
+    await tester.tap(workdays);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(sunday).dy,
+      greaterThan(tester.getTopLeft(monday).dy),
+    );
+
+    await tester.ensureVisible(sunday);
+    await tester.pumpAndSettle();
+    expect(sunday.hitTestable(), findsOneWidget);
+    await tester.tap(sunday);
+    await tester.pumpAndSettle();
+    final save = find.text('保存');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(provider.updated?.weekdays, [1, 2, 3, 4, 5, 7]);
+    expect(provider.updated?.repeatType, RepeatType.custom);
+    expect(provider.updated?.id, 1);
+  });
 }
