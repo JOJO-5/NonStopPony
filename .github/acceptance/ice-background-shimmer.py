@@ -1,5 +1,4 @@
 import re
-import shlex
 import subprocess as sp
 import time
 import xml.etree.ElementTree as ET
@@ -18,10 +17,11 @@ def snap(name):
     (out/(name+'.png')).write_bytes(data)
 def tap_frame(point, name):
     x, y = point
-    command = f'input tap {int(x)} {int(y)}; sleep 0.11; screencap -p'
-    data = adb('exec-out', 'sh', '-c', shlex.quote(command))
-    assert data.startswith(b'\x89PNG'), name
-    (out / (name + '.png')).write_bytes(data)
+    tap = sp.Popen(['adb', 'shell', 'input', 'tap', str(x), str(y)])
+    time.sleep(.15)
+    snap(name)
+    assert tap.wait(timeout=5) == 0, name
+    snap(name + '-next-frame')
 def nodes():
     for _ in range(4):
         try:
