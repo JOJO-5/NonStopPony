@@ -29,7 +29,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val body = intent.getStringExtra("body") ?: "闹钟响了"
         val ringtoneUri = intent.getStringExtra("ringtoneUri") ?: "default"
 
-        Log.d(TAG, "Alarm fired! alarmId=$alarmId, title=$title, ringtoneUri=$ringtoneUri")
+        val planned = intent.getLongExtra("plannedEpochMillis", -1L)
+        Log.d(TAG, "Alarm fired! alarmId=$alarmId plannedEpochMillis=$planned")
 
         // Start the AlarmRingingService for continuous sound + vibration
         val serviceIntent = Intent(context, AlarmRingingService::class.java).apply {

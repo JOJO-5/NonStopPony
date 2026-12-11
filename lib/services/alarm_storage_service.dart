@@ -1,4 +1,8 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
+
 import '../models/alarm_info.dart';
 import 'holiday_service.dart';
 import 'schedule_storage_service.dart';
@@ -7,17 +11,41 @@ class AlarmStorageService {
   static const String _dbName = 'alarm_clock.db';
   static const int _dbVersion = 5;
   static const String _tableName = 'alarms';
+  static const _androidOpenGate = MethodChannel(
+    'com.example.alarm_clock/database_open',
+  );
 
   static late Database _db;
 
   /// Expose the database instance for other services that share the same DB.
   static Database get database => _db;
 
-  static Future<void> init({String? databasePath}) async {
+  static Future<void> init({
+    String? databasePath,
+    bool background = false,
+  }) async {
+    if (Platform.isAndroid) {
+      await _androidOpenGate.invokeMethod<void>('acquire');
+    }
+    try {
+      await _open(databasePath, singleInstance: !background);
+    } finally {
+      if (Platform.isAndroid) {
+        await _androidOpenGate.invokeMethod<void>('release');
+      }
+    }
+  }
+
+  static Future<void> _open(
+    String? databasePath, {
+    required bool singleInstance,
+  }) async {
     final path = databasePath ?? await getDatabasesPath();
     _db = await openDatabase(
       '$path/$_dbName',
       version: _dbVersion,
+      // A worker must not recover or close another engine's native connection.
+      singleInstance: singleInstance,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (

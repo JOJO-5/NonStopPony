@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -47,8 +48,7 @@ object AlarmScheduler {
                     val body = call.argument<String>("body") ?: "闹钟响了"
                     val ringtoneUri = call.argument<String>("ringtoneUri") ?: "default"
 
-                    scheduleExactAlarm(context, alarmId, epochMillis, title, body, ringtoneUri)
-                    result.success(null)
+                    result.success(scheduleExactAlarm(context, alarmId, epochMillis, title, body, ringtoneUri))
                 }
                 "cancelExactAlarm" -> {
                     val alarmId = call.argument<Int>("alarmId") ?: run {
@@ -63,18 +63,19 @@ object AlarmScheduler {
         }
     }
 
-    private fun scheduleExactAlarm(
+    fun scheduleExactAlarm(
         context: Context,
         alarmId: Int,
         epochMillis: Long,
         title: String,
         body: String,
         ringtoneUri: String
-    ) {
+    ): String {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = "com.example.alarm_clock.ALARM_FIRE"
+            putExtra("plannedEpochMillis", epochMillis)
             putExtra("alarmId", alarmId)
             putExtra("title", title)
             putExtra("body", body)
@@ -88,37 +89,22 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Use AlarmManagercompat for exact alarms
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Android 12+: canScheduleExactAlarms may be false
-            // but USE_EXACT_ALARM permission (for alarm apps) bypasses this
-            if (alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    epochMillis,
-                    pendingIntent
-                )
-            } else {
-                // Fallback: inexact but still wakes device
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    epochMillis,
-                    pendingIntent
-                )
+        val mode = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms() -> {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, epochMillis, pendingIntent)
+                "inexact"
             }
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                epochMillis,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setExact(
-                AlarmManager.RTC_WAKEUP,
-                epochMillis,
-                pendingIntent
-            )
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, epochMillis, pendingIntent)
+                "exact"
+            }
+            else -> {
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, epochMillis, pendingIntent)
+                "exact"
+            }
         }
+        Log.d("AlarmScheduler", "Scheduled alarmId=$alarmId plannedEpochMillis=$epochMillis mode=$mode")
+        return mode
     }
 
     private fun cancelExactAlarm(context: Context, alarmId: Int) {

@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
@@ -31,8 +32,8 @@ import java.util.concurrent.atomic.AtomicReference
  * - A headless engine does not inherit the activity's plugin registration, so
  *   plugins (sqflite, notifications, ...) and the app's own AlarmManager
  *   channel are registered explicitly.
- * - Instead of sleeping a fixed 3 s and hoping the Dart isolate is ready, the
- *   invocation is retried until the Dart handler answers.
+ * - The worker starts a dedicated Dart entry point with the dismissal ID. It
+ *   reports completion directly, without running the foreground startup.
  * - Failures return [Result.failure] rather than [Result.retry]: rescheduling
  *   also happens on every app launch and via [BootReceiver]'s native path, so
  *   an endless retry loop only wastes battery and spams logcat.
@@ -47,8 +48,6 @@ class AlarmRescheduleWorker(
         private const val CHANNEL = "com.example.alarm_clock/boot_receiver"
         private const val KEY_DISMISSED_ALARM_ID = "dismissedAlarmId"
         private const val MAX_WAIT_MILLIS = 20_000L
-        private const val INVOKE_RETRY_MILLIS = 300L
-        private const val MAX_INVOKE_ATTEMPTS = 40
 
         /**
          * Input data for a run that also performs dismissal bookkeeping for
@@ -77,52 +76,35 @@ class AlarmRescheduleWorker(
                 // AlarmManager channel this run depends on.
                 GeneratedPluginRegistrant.registerWith(engine)
                 AlarmScheduler.register(engine, context)
+                AlarmDatabaseOpenGate.register(engine)
 
                 val channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
                 channel.setMethodCallHandler { call, result ->
                     if (call.method == "rescheduleComplete") {
-                        succeeded.set(true)
+                        succeeded.set(call.arguments == true)
+                        result.success(null)
                         finished.countDown()
+                    } else {
+                        result.notImplemented()
                     }
-                    result.success(null)
                 }
 
+                val bundlePath = FlutterInjector.instance().flutterLoader().findAppBundlePath()
                 engine.dartExecutor.executeDartEntrypoint(
-                    DartExecutor.DartEntrypoint.createDefault()
+                    DartExecutor.DartEntrypoint(bundlePath, "alarmRescheduleMain"),
+                    listOf(dismissedAlarmId.toString())
                 )
-
-                var attempt = 0
-                fun invokeReschedule() {
-                    if (finished.count == 0L) return
-                    if (attempt++ >= MAX_INVOKE_ATTEMPTS) {
-                        Log.w(TAG, "Dart handler never became ready — giving up")
-                        finished.countDown()
-                        return
-                    }
-                    channel.invokeMethod(
-                        "rescheduleAlarms",
-                        mapOf("dismissedAlarmId" to dismissedAlarmId),
-                        object : MethodChannel.Result {
-                            override fun success(result: Any?) = Unit
-                            override fun error(code: String, message: String?, details: Any?) {
-                                mainHandler.postDelayed({ invokeReschedule() }, INVOKE_RETRY_MILLIS)
-                            }
-
-                            override fun notImplemented() {
-                                mainHandler.postDelayed({ invokeReschedule() }, INVOKE_RETRY_MILLIS)
-                            }
-                        }
-                    )
-                }
-                invokeReschedule()
             } catch (e: Exception) {
                 Log.e(TAG, "Reschedule worker could not start the Flutter engine", e)
                 finished.countDown()
             }
         }
 
-        val completed = finished.await(MAX_WAIT_MILLIS, TimeUnit.MILLISECONDS)
-        mainHandler.post { engineRef.get()?.destroy() }
+        val completed = try {
+            finished.await(MAX_WAIT_MILLIS, TimeUnit.MILLISECONDS)
+        } finally {
+            mainHandler.post { engineRef.get()?.destroy() }
+        }
 
         return if (succeeded.get()) {
             Log.d(TAG, "Reschedule completed (dismissedAlarmId=$dismissedAlarmId)")

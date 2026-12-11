@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:android_intent_plus/android_intent.dart';
@@ -89,7 +90,7 @@ class AlarmNotificationService {
   /// Requests Android runtime permissions critical for alarm functionality.
   ///
   /// Must be called AFTER [runApp] when an Activity context is available.
-  Future<void> requestAndroidPermissions() async {
+  Future<void> requestAndroidPermissions({bool includeExactAlarm = true}) async {
     try {
       final androidPlugin =
           _plugin.resolvePlatformSpecificImplementation<
@@ -97,7 +98,9 @@ class AlarmNotificationService {
       if (androidPlugin == null) return;
 
       await androidPlugin.requestNotificationsPermission();
-      await androidPlugin.requestExactAlarmsPermission();
+      if (includeExactAlarm) {
+        await androidPlugin.requestExactAlarmsPermission();
+      }
     } catch (e) {
       debugPrint('Android permission request error: $e');
     }
@@ -307,14 +310,14 @@ class AlarmNotificationService {
 
     if (Platform.isAndroid) {
       try {
-        await _alarmSchedulerChannel.invokeMethod<void>('scheduleExactAlarm', {
+        final mode = await _alarmSchedulerChannel.invokeMethod<String>('scheduleExactAlarm', {
           'alarmId': alarmId,
           'epochMillis': scheduledDate.millisecondsSinceEpoch,
           'title': title ?? '战马闹钟',
           'body': body ?? '稍后提醒',
           'ringtoneUri': alarm?.ringtone ?? 'default',
         });
-        debugPrint('Snoozed alarm $alarmId via AlarmManager for $minutes min');
+        debugPrint('Snoozed alarm $alarmId via AlarmManager for $minutes min (mode=$mode)');
         return;
       } catch (e) {
         debugPrint('AlarmManager snooze failed, falling back to zonedSchedule: $e');
@@ -395,16 +398,16 @@ class AlarmNotificationService {
     bool requireExact = true,
     String ringtone = 'default',
   }) async {
-    if (Platform.isAndroid) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
       try {
-        await _alarmSchedulerChannel.invokeMethod<void>('scheduleExactAlarm', {
+        final mode = await _alarmSchedulerChannel.invokeMethod<String>('scheduleExactAlarm', {
           'alarmId': alarmId,
           'epochMillis': scheduledDate.millisecondsSinceEpoch,
           'title': title,
           'body': body,
           'ringtoneUri': ringtone,
         });
-        debugPrint('Scheduled exact alarm $alarmId via AlarmManager at $scheduledDate');
+        debugPrint('Scheduled alarm $alarmId via AlarmManager at $scheduledDate (mode=$mode)');
         return;
       } catch (e) {
         debugPrint('AlarmManager scheduling failed, falling back to zonedSchedule: $e');
