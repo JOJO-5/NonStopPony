@@ -66,6 +66,9 @@ try:
     snap('03-home-two-alarms')
     assert tap('计时'),'Timer tab not accessible'
     snap('04-timer-selected')
+    time.sleep(5)
+    snap('05-timer-after-toast')
+    print('Capture complete: save and timer tab both exercised.',flush=True)
 finally:
     try:
         (out/'renderer.log').write_bytes(adb('logcat','-d','-v','brief','flutter:V','AndroidRuntime:E','*:S'))
