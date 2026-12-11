@@ -360,12 +360,14 @@ class _StoryCard extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: kBrandCopper),
               const SizedBox(width: kSpace2),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: kBrandTextPrimary,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: kBrandTextPrimary,
+                  ),
                 ),
               ),
             ],
