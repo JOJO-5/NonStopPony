@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 79e0d3a1645f7d059a26cf3f064b356a80380260
+          ref: ac5c9dbc603a05f3c0108ed71a3ea9272d04a02d
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -80,9 +80,9 @@ jobs:
             adb logcat -c
             adb shell am start -W -n com.example.alarm_clock/.MainActivity
             sleep 7
+            adb exec-out screencap -p > preview/01-home.png
             adb shell uiautomator dump /sdcard/layout.xml
             adb exec-out cat /sdcard/layout.xml > preview/home.xml
-            adb exec-out screencap -p > preview/01-home.png
             grep -q '添加闹钟' preview/home.xml
             adb logcat -d -v brief flutter:V AndroidRuntime:E '*:S' > preview/renderer.log
             adb shell input tap 360 1189
