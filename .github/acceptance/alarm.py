@@ -1,4 +1,4 @@
-import re, subprocess, time, xml.etree.ElementTree as ET
+import json, re, subprocess, time, xml.etree.ElementTree as ET
 from pathlib import Path
 from datetime import datetime, timezone
 pkg = 'com.example.alarm_clock'
@@ -22,7 +22,7 @@ def tap(label, retries=6):
                 print("UI:", [(n.get('package'),n.get('text'),n.get('content-desc')) for n in nodes if n.get('text') or n.get('content-desc')][:50],flush=True)
             for n in nodes:
                 name=n.get('content-desc','')+' '+n.get('text','')
-                if (label.casefold() == n.get('text','').strip().casefold() or label in n.get('content-desc','')) and (n.get('package') == pkg or label in ('Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过')):
+                if (label.casefold() == n.get('text','').strip().casefold() or label in n.get('content-desc','')) and (n.get('package') == pkg or (n.get('package') in ('android','com.android.settings','com.android.permissioncontroller') and label in ('Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过'))):
                     x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
                     if X>x and Y>y:
                         shell('input','tap',str((x+X)//2),str((y+Y)//2))
@@ -55,6 +55,7 @@ try:
     shell('setprop','persist.sys.timezone','UTC')
     shell('cmd','appops','set',pkg,'SCHEDULE_EXACT_ALARM','allow')
     print(shell('cmd','appops','get',pkg,'SCHEDULE_EXACT_ALARM'),flush=True)
+    shell('settings','put','secure','immersive_mode_confirmations','confirmed')
     run('adb','logcat','-c')
     print(shell('am','start','-W','-n',pkg+'/.MainActivity'),flush=True)
     if not tap('添加闹钟', 2):
@@ -84,30 +85,63 @@ try:
     alarm_id,epoch,mode=match.groups()
     target=int(epoch)//1000
     assert datetime.fromtimestamp(target,timezone.utc)==datetime(2026,12,14,7,tzinfo=timezone.utc)
-    # Do not change the guest clock after scheduling; wait for real delivery.
-    assert mode in ('exact', 'alarmClock'), mode
-    assert int(shell('date','+%s')) < target, 'Setup ran past 07:00'
-    shell('input','keyevent','223')
-    print(shell('dumpsys','power').split('mWakefulness=')[1].splitlines()[0],flush=True)
-    (out/'before.txt').write_text(shell('dumpsys','alarm'))
-    deadline = time.monotonic() + 220
-    while time.monotonic() < deadline:
-        if 'Player started alarmId='+alarm_id in logs(): break
-        time.sleep(2)
-    log=logs(); print(log,flush=True)
-    fired=next(l for l in log.splitlines() if 'Alarm fired! alarmId='+alarm_id+' ' in l+' ')
-    started=next(l for l in log.splitlines() if 'Player started alarmId='+alarm_id+' ' in l+' ')
-    for line in (fired, started):
-        stamp=float(line.strip().split()[0])
-        assert 0 <= stamp-target < 15, (stamp-target,line)
-    shell('input','keyevent','224');shell('wm','dismiss-keyguard')
-    assert tap('关闭'), 'Dismiss inaccessible'
-    expected=(target+86400)*1000
-    for _ in range(20):
-        if 'plannedEpochMillis='+str(expected) in logs(): break
-        time.sleep(1)
-    assert re.search('Scheduled alarmId='+alarm_id+' plannedEpochMillis='+str(expected),logs())
-    print('Next daily alarm verified',expected,flush=True)
+    assert mode == 'exact', mode
+    results=[]
+    for round_no in range(1, 6):
+        # Advance only between finished rounds. Never jump across an alarm.
+        if round_no > 1:
+            next_preflight=datetime.fromtimestamp(target-70,timezone.utc)
+            shell('date',next_preflight.strftime('%m%d%H%M%Y.%S'))
+        guest_now=int(shell('date','+%s'))
+        assert 20 <= target-guest_now <= 180, (round_no,guest_now,target)
+        shell('input','keyevent','223')
+        state=shell('dumpsys','power').split('mWakefulness=')[1].splitlines()[0].strip()
+        if state == 'Awake':
+            time.sleep(2)
+            state=shell('dumpsys','power').split('mWakefulness=')[1].splitlines()[0].strip()
+        assert state in ('Asleep','Dozing'), state
+        snapshot=shell('dumpsys','alarm')
+        (out/f'before-{round_no}.txt').write_text(snapshot)
+        deadline=time.monotonic()+(target-guest_now)+65
+        fired=started=None
+        while time.monotonic() < deadline:
+            for line in logs().splitlines():
+                parts=line.strip().split()
+                if not parts or not re.fullmatch(r'\d+\.\d+',parts[0]):
+                    continue
+                stamp=float(parts[0])
+                if stamp < target:
+                    continue
+                if f'Alarm fired! alarmId={alarm_id} plannedEpochMillis={target*1000}' in line:
+                    fired=fired or stamp
+                if fired and stamp >= fired and f'Player started alarmId={alarm_id} ' in line+' ':
+                    started=started or stamp
+            if started is not None: break
+            time.sleep(2)
+        result={'round':round_no,'alarmId':alarm_id,'planned':target,'pre_alarm_power':state,
+                'receive_delay_ms':None if fired is None else round((fired-target)*1000),
+                'player_delay_ms':None if started is None else round((started-target)*1000)}
+        results.append(result)
+        (out/'rounds.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
+        print('ROUND DELIVERY',json.dumps(result),flush=True)
+        assert started is not None, ('No player start within 65s of scheduled time',round_no)
+        shell('input','keyevent','224');shell('wm','dismiss-keyguard')
+        if not tap('上划关闭',1):
+            tap('Got it',1)
+        # The app dismisses on an upward swipe. The small "关闭" text is only a label.
+        assert tap('上划关闭',3), 'Ringing screen unavailable'
+        shell('input','swipe','360','950','360','400','350')
+        assert tap('添加闹钟',3), 'Dismiss did not return to the alarm list'
+        shell('input','keyevent','4')
+        # Returning to the list used Add to verify the control, then cancels
+        # without saving. There must still be only the original alarm ID.
+        expected=(target+86400)*1000
+        assert f'Scheduled alarmId={alarm_id} plannedEpochMillis={expected} mode=exact' in logs(), 'Next fixed 07:00 was not scheduled'
+        result['next_planned']=expected//1000
+        (out/'rounds.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
+        print('ROUND COMPLETE',json.dumps(result),flush=True)
+        target+=86400
+    assert all(0 <= result['player_delay_ms'] < 15000 for result in results), results
 finally:
     (out/'screen.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=20))
     startup=run('adb','logcat','-d','-v','threadtime','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S')
