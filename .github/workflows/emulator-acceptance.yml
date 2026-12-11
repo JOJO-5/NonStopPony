@@ -1,30 +1,85 @@
-name: Android release candidate UI
+name: Signed alarm upgrade verification
 on:
   push:
-    branches: [verify/exact-alarm-ui-smoke]
+    branches: [verify/rc-signed-upgrade]
 permissions:
   contents: read
-  actions: read
 jobs:
-  app-ui:
+  apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: [permission-ui, alarm]
+    timeout-minutes: 38
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 1359b527a83267657aceb2ba1393ffa06a390cd0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          cache: true
+      - name: Use upstream Gradle distribution on runner
+        run: sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
+      - name: Resolve the committed dependency versions from pub.dev
+        run: sed -i 's@https://pub.flutter-io.cn@https://pub.dev@g' pubspec.lock
+      - name: Prefer the Google-hosted Maven Central mirror on this runner
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven { url = uri(mirror) }
+              settings.pluginManagement.repositories.gradlePluginPortal()
+              settings.dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.maven { url = uri(mirror) }
+              if (project.rootProject.name != 'gradle' && project.rootProject.projectDir.name != 'gradle') project.repositories.maven { url = uri(mirror) }
+          }
+          GRADLE
+      - run: flutter pub get
+      - name: Build release-signed candidate for upgrade testing
+        timeout-minutes: 22
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=20000 -Dorg.gradle.internal.http.socketTimeout=30000"
+        run: |
+          set -eu
+          : "${KEYSTORE_BASE64:?}" "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          umask 077
+          trap 'rm -f android/key.properties android/app/release.keystore' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+          printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+          flutter build apk --release --target-platform android-x64 --split-per-abi --build-name 2.0.9 --build-number 2011 --verbose
+          mkdir -p apk evidence
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk apk/candidate.apk
+      - name: Fetch signed baseline and compare signed APK identities
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 3 --max-time 90 'https://github.com/JOJO-5/NonStopPony/releases/download/v2.0.8%2B2010/app-x86_64-release.apk' -o apk/baseline.apk
+          echo '5f3bceeb952ede50e6d0fdf6298f79829d83e90208430553512e07e698139eea  apk/baseline.apk' | sha256sum -c -
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1 | xargs dirname)
+          for version in baseline candidate; do
+            "$tools/apksigner" verify --print-certs "apk/$version.apk" | grep '^Signer #1 certificate SHA-256 digest:' > "evidence/$version-cert.txt"
+            "$tools/aapt" dump badging "apk/$version.apk" > "evidence/$version-badging.txt"
+            grep -q "package: name='com.example.alarm_clock'" "evidence/$version-badging.txt"
+          done
+          cmp evidence/baseline-cert.txt evidence/candidate-cert.txt
+          old=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" evidence/baseline-badging.txt)
+          new=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" evidence/candidate-badging.txt)
+          test -n "$old" && test -n "$new" && test "$new" -gt "$old"
+          echo "Approved signer and upgrade version: $old -> $new"
+      - uses: actions/checkout@v4
+        with:
+          path: harness
           persist-credentials: false
       - run: sudo chmod a+rw /dev/kvm
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 48718506258
-          name: NonStopPony-x86_64-rc-1359b52
-          path: apk
-      - run: cd apk && sha256sum -c SHA256SUMS
       - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
         with:
           api-level: 34
@@ -35,9 +90,9 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -no-metrics
           disable-animations: true
-          script: python3 -u .github/acceptance/${{ matrix.scenario }}.py
+          script: python3 -u harness/.github/acceptance/signed-upgrade.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evidence-${{ matrix.scenario }}
+          name: signed-upgrade-evidence
           path: evidence
