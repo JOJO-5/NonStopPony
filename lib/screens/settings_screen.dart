@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import '../services/settings_preferences_service.dart';
 import '../utils/date_utils.dart';
 import '../screens/ringtone_picker_screen.dart';
 import '../screens/about_screen.dart';
+import '../widgets/exact_alarm_permission_tile.dart';
 import '../app.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -445,24 +447,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           const SizedBox(height: kSpace2),
-          _PermissionButton(
-            icon: Icons.alarm_rounded,
-            label: '精确闹钟权限',
-            desc: '保证闹钟在精确时间触发',
-            onTap: () async {
-              final plugin = AlarmNotificationService();
-              await plugin.requestAndroidPermissions();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('已请求精确闹钟权限，请查看系统弹窗'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-          ),
-          const SizedBox(height: kSpace2),
+          if (defaultTargetPlatform == TargetPlatform.android) ...[
+            const ExactAlarmPermissionTile(),
+            const SizedBox(height: kSpace2),
+          ],
           _PermissionButton(
             icon: Icons.battery_charging_full,
             label: '忽略电池优化',
