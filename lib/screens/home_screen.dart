@@ -1,6 +1,7 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'alarm_list_screen.dart';
 import 'schedule_screen.dart';
 import 'timer_screen.dart';
@@ -123,102 +124,108 @@ class _HomeScreenState extends State<HomeScreen>
       boxShadow: contrast ? null : kShadowSoft,
     );
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (!contrast) const IceBackground(),
-        Scaffold(
-          // The alarm list reserves the dock inset at the end of its scroll.
-          extendBody: _currentIndex == 0,
-          backgroundColor: contrast ? kBrandWarmBg : Colors.transparent,
-          body: Theme(
-            data: Theme.of(context).copyWith(
-              scaffoldBackgroundColor: Colors.transparent,
-              appBarTheme: Theme.of(context).appBarTheme.copyWith(
-                backgroundColor: Colors.transparent,
-                surfaceTintColor: Colors.transparent,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (!contrast) const IceBackground(),
+          Scaffold(
+            // The alarm list reserves the dock inset at the end of its scroll.
+            extendBody: _currentIndex == 0,
+            backgroundColor: contrast ? kBrandWarmBg : Colors.transparent,
+            body: Theme(
+              data: Theme.of(context).copyWith(
+                scaffoldBackgroundColor: Colors.transparent,
+                appBarTheme: Theme.of(context).appBarTheme.copyWith(
+                  backgroundColor: Colors.transparent,
+                  surfaceTintColor: Colors.transparent,
+                ),
               ),
+              child: IndexedStack(index: _currentIndex, children: _screens),
             ),
-            child: IndexedStack(index: _currentIndex, children: _screens),
-          ),
-          bottomNavigationBar: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(kSpace3, 0, kSpace3, kSpace2),
-              child: DecoratedBox(
-                decoration: bottomDockSurface,
-                child: Material(
-                  type: MaterialType.transparency,
-                  borderRadius: BorderRadius.circular(kRadiusXl),
-                  clipBehavior: Clip.antiAlias,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final cellWidth = constraints.maxWidth / _tabs.length;
-                      final rtl =
-                          Directionality.of(context) == TextDirection.rtl;
-                      return Stack(
-                        children: [
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: AnimatedBuilder(
-                                animation: _dockMotion,
-                                builder: (context, _) {
-                                  final position = rtl
-                                      ? _tabs.length - 1 - _dockPosition
-                                      : _dockPosition;
-                                  final flow = contrast
-                                      ? 0.0
-                                      : rtl
-                                      ? -_dockFlow
-                                      : _dockFlow;
-                                  final extension =
-                                      cellWidth * 0.23 * flow.abs();
-                                  final width = cellWidth - kSpace1 + extension;
-                                  final center = (position + 0.5) * cellWidth;
-                                  final left =
-                                      (center -
-                                              width / 2 +
-                                              extension * 0.23 * flow.sign)
-                                          .clamp(
-                                            2.0,
-                                            constraints.maxWidth - width - 2,
-                                          );
-                                  final inset = 2 + 1.5 * flow.abs();
-                                  return Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      left,
-                                      inset,
-                                      constraints.maxWidth - left - width,
-                                      inset,
-                                    ),
-                                    child: GlassSelection(flow: flow),
-                                  );
-                                },
+            bottomNavigationBar: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(kSpace3, 0, kSpace3, kSpace2),
+                child: DecoratedBox(
+                  decoration: bottomDockSurface,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    borderRadius: BorderRadius.circular(kRadiusXl),
+                    clipBehavior: Clip.antiAlias,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cellWidth = constraints.maxWidth / _tabs.length;
+                        final rtl =
+                            Directionality.of(context) == TextDirection.rtl;
+                        return Stack(
+                          children: [
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: AnimatedBuilder(
+                                  animation: _dockMotion,
+                                  builder: (context, _) {
+                                    final position = rtl
+                                        ? _tabs.length - 1 - _dockPosition
+                                        : _dockPosition;
+                                    final flow = contrast
+                                        ? 0.0
+                                        : rtl
+                                        ? -_dockFlow
+                                        : _dockFlow;
+                                    final extension =
+                                        cellWidth * 0.23 * flow.abs();
+                                    final width = cellWidth - kSpace1 + extension;
+                                    final center = (position + 0.5) * cellWidth;
+                                    final left =
+                                        (center -
+                                                width / 2 +
+                                                extension * 0.23 * flow.sign)
+                                            .clamp(
+                                              2.0,
+                                              constraints.maxWidth - width - 2,
+                                            );
+                                    final inset = 2 + 1.5 * flow.abs();
+                                    return Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        left,
+                                        inset,
+                                        constraints.maxWidth - left - width,
+                                        inset,
+                                      ),
+                                      child: GlassSelection(flow: flow),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
-                          ),
-                          Row(
-                            children: List.generate(_tabs.length, (i) {
-                              final tab = _tabs[i];
-                              final isActive = i == _currentIndex;
-                              return _NavItem(
-                                icon: isActive ? tab.activeIcon : tab.icon,
-                                label: tab.label,
-                                isActive: isActive,
-                                onTap: () => _selectTab(i),
-                              );
-                            }),
-                          ),
-                        ],
-                      );
-                    },
+                            Row(
+                              children: List.generate(_tabs.length, (i) {
+                                final tab = _tabs[i];
+                                final isActive = i == _currentIndex;
+                                return _NavItem(
+                                  icon: isActive ? tab.activeIcon : tab.icon,
+                                  label: tab.label,
+                                  isActive: isActive,
+                                  onTap: () => _selectTab(i),
+                                );
+                              }),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
