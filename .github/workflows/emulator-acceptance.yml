@@ -1,7 +1,7 @@
-name: Signed alarm upgrade verification
+name: App-driven updater signed verification
 on:
   push:
-    branches: [verify/rc-signed-upgrade]
+    branches: [verify/updater-signed-e2e]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b794dd234b9692dd50430abe215deb5d20d401be
+          ref: d8549831060c3069142bb683d420261b44e057fc
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -58,32 +58,16 @@ jobs:
           trap 'rm -f android/key.properties android/app/release.keystore' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
           printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
-          flutter build apk --release --target-platform android-x64 --split-per-abi --build-name 2.0.9 --build-number 2011 --verbose
+          flutter build apk --release --target-platform android-x64 --split-per-abi --build-name 2.0.7 --build-number 2009 --verbose
           mkdir -p apk evidence
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk apk/candidate.apk
-      - name: Fetch signed baseline and compare signed APK identities
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk apk/updater-fixture.apk
+      - name: Verify local updater fixture is a signed x86_64 upgrade source
         run: |
-          set -euo pipefail
-          curl -fLsS --retry 3 --max-time 90 'https://github.com/JOJO-5/NonStopPony/releases/download/v2.0.8%2B2010/app-x86_64-release.apk' -o apk/baseline.apk
-          echo '5f3bceeb952ede50e6d0fdf6298f79829d83e90208430553512e07e698139eea  apk/baseline.apk' | sha256sum -c -
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          test -x "$tools/apksigner" && test -x "$tools/aapt"
-          for version in baseline candidate; do
-            "$tools/apksigner" verify --verbose --print-certs "apk/$version.apk" > "evidence/$version-apksigner.txt" 2>&1 || { cat "evidence/$version-apksigner.txt"; exit 1; }
-            sed -nE 's/^.*certificate SHA-256 digest: ([0-9A-Fa-f]{64})\s*$/\1/p' "evidence/$version-apksigner.txt" | tr A-F a-f | sort -u > "evidence/$version-cert.txt"
-            if [ ! -s "evidence/$version-cert.txt" ]; then
-              cat "evidence/$version-apksigner.txt"
-              exit 1
-            fi
-            "$tools/aapt" dump badging "apk/$version.apk" > "evidence/$version-badging.txt"
-            head -n 1 "evidence/$version-badging.txt"
-            grep -Fq "package: name='com.example.alarm_clock'" "evidence/$version-badging.txt"
-          done
-          cmp evidence/baseline-cert.txt evidence/candidate-cert.txt
-          old=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" evidence/baseline-badging.txt)
-          new=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" evidence/candidate-badging.txt)
-          test -n "$old" && test -n "$new" && test "$new" -gt "$old"
-          echo "Approved signer and upgrade version: $old -> $new"
+          "$tools/apksigner" verify --verbose --print-certs apk/updater-fixture.apk > evidence/fixture-cert.txt
+          "$tools/aapt" dump badging apk/updater-fixture.apk > evidence/fixture-badging.txt
+          grep -q "versionCode='6009'" evidence/fixture-badging.txt
+          grep -q "versionName='2.0.7'" evidence/fixture-badging.txt
       - uses: actions/checkout@v4
         with:
           path: harness
@@ -99,9 +83,9 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -no-metrics
           disable-animations: true
-          script: python3 -u harness/.github/acceptance/signed-upgrade.py
+          script: python3 -u harness/.github/acceptance/updater-e2e.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: signed-upgrade-evidence
+          name: updater-e2e-evidence
           path: evidence
