@@ -17,6 +17,7 @@ import 'package:alarm_clock/screens/home_screen.dart';
 import 'package:alarm_clock/widgets/alarm_tile.dart';
 import 'package:alarm_clock/widgets/repeat_picker.dart';
 import 'package:alarm_clock/widgets/dial_interface.dart';
+import 'package:alarm_clock/widgets/glass_selection.dart';
 import 'package:alarm_clock/widgets/tasks/math_challenge.dart';
 
 AlarmInfo makeAlarm({int id = 1, int hour = 7, int minute = 30}) =>
@@ -48,6 +49,12 @@ class FakeAlarmProvider extends AlarmProvider {
 
   @override
   Future<void> loadAlarms() async {}
+
+  @override
+  Future<void> addAlarm(AlarmInfo alarm) async {
+    value.add(alarm.copyWith(id: value.length + 1));
+    notifyListeners();
+  }
 
   @override
   Future<void> updateAlarm(AlarmInfo alarm) async {
@@ -277,6 +284,56 @@ void main() {
   });
 
   testWidgets(
+    'saving an alarm keeps the confirmation outside the dock filter',
+    (tester) async {
+      final provider = FakeAlarmProvider();
+      await pumpNarrowHome(
+        tester,
+        size: const Size(390, 844),
+        provider: provider,
+      );
+      await tester.tap(find.text('添加闹钟'));
+      await tester.pumpAndSettle();
+      final save = find.text('保存');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(provider.alarms, hasLength(1));
+      final confirmation = find.text('闹钟已保存');
+      expect(confirmation.hitTestable(), findsOneWidget);
+      final selection = find.byType(GlassSelection);
+      final filter = find.descendant(
+        of: selection,
+        matching: find.byType(ImageFiltered),
+      );
+      expect(filter, findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(
+        find.descendant(of: filter, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: filter, matching: find.byType(Icon)),
+        findsNothing,
+      );
+
+      final initialPosition = tester.getCenter(selection);
+      expect(
+        tester.getBottomLeft(confirmation).dy,
+        lessThanOrEqualTo(tester.getTopLeft(selection).dy),
+      );
+      await tester.tap(find.text('计时').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('倒计时'), findsOneWidget);
+      expect(confirmation.hitTestable(), findsOneWidget);
+      expect(tester.getCenter(selection).dx, greaterThan(initialPosition.dx));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     '360 dp at 200% can scroll the last alarm above the opaque dock',
     (tester) async {
       await pumpNarrowHome(
@@ -287,7 +344,13 @@ void main() {
         provider: previewAlarms(),
       );
       expect(find.text('添加闹钟').hitTestable(), findsOneWidget);
-      expect(find.byType(BackdropFilter), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(GlassSelection),
+          matching: find.byType(ImageFiltered),
+        ),
+        findsNothing,
+      );
       final list = find.descendant(
         of: find.byType(AlarmListScreen),
         matching: find.byType(Scrollable),

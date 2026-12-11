@@ -12,17 +12,29 @@ void main() {
     ),
   );
 
-  testWidgets('ordinary glass paints a clipped backdrop on Skia', (tester) async {
+  testWidgets('ordinary glass filters only its clipped decoration', (
+    tester,
+  ) async {
     await tester.pumpWidget(fixture(highContrast: false));
-    expect(find.byType(ClipRRect), findsOneWidget);
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    final clip = find.byType(ClipRRect);
+    final filter = find.descendant(
+      of: clip,
+      matching: find.byType(ImageFiltered),
+    );
+    expect(filter, findsOneWidget);
+    final source = tester.widget<ImageFiltered>(filter).child! as DecoratedBox;
+    expect((source.decoration as BoxDecoration).gradient, isNotNull);
+    expect(source.child, isNull);
+    expect(find.byType(BackdropFilter), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('high contrast uses an opaque selection without a filter', (tester) async {
+  testWidgets('high contrast uses an opaque selection without a filter', (
+    tester,
+  ) async {
     await tester.pumpWidget(fixture(highContrast: true));
     expect(find.byType(GlassSelection), findsOneWidget);
-    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(ImageFiltered), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

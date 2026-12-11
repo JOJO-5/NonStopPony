@@ -2,7 +2,8 @@
 #include <flutter/runtime_effect.glsl>
 
 uniform vec2 uSize;
-uniform sampler2D uBackdrop;
+// ImageFiltered binds the capsule's decorative child as the only input.
+uniform sampler2D uSource;
 out vec4 fragColor;
 
 void main() {
@@ -15,7 +16,7 @@ void main() {
   vec2 offset = center * rim * 0.20;
   vec2 pixel = 1.0 / uSize;
   vec2 at = clamp(uv - offset, pixel, 1.0 - pixel);
-  vec4 refracted = texture(uBackdrop, at);
+  vec4 refracted = texture(uSource, at);
   float sheen = pow(max(0.0, 1.0 - uv.x * 0.40 - uv.y), 3.0);
   fragColor = mix(refracted, vec4(1.0), 0.20 * sheen + 0.08 * rim);
 }
