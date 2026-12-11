@@ -62,51 +62,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
-      body: Consumer<ScheduleProvider>(
-        builder: (context, provider, _) {
-          if (!provider.loaded) {
-            return const Center(
-              child: CircularProgressIndicator(color: kBrandCopper),
+      body: SafeArea(
+        child: Consumer<ScheduleProvider>(
+          builder: (context, provider, _) {
+            if (!provider.loaded) {
+              return const Center(
+                child: CircularProgressIndicator(color: kBrandCopper),
+              );
+            }
+            return SingleChildScrollView(
+              key: const PageStorageKey<String>('settings-scroll'),
+              padding: kDialScreenPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const DialHeading('闹钟设置'),
+                  const SizedBox(height: kSpace4),
+                  _buildPermissionSection(context),
+                  const SizedBox(height: kSpace4),
+                  _buildRingtoneSection(context),
+                  const SizedBox(height: kSpace4),
+                  _Card(
+                    title: '日程与节假日',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildWeekTypeSection(context, provider),
+                        const SizedBox(height: kSpace3),
+                        const _Divider(),
+                        const SizedBox(height: kSpace3),
+                        _buildHolidaySection(context),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: kSpace4),
+                  _buildTroubleshootingSection(context),
+                  const SizedBox(height: kSpace4),
+                  _buildAboutSection(context),
+                ],
+              ),
             );
-          }
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              kSpace5,
-              kSpace3,
-              kSpace5,
-              kSpace12,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const DialHeading('日程规则'),
-                const SizedBox(height: kSpace2),
-                _buildWeekTypeSection(context, provider),
-                const SizedBox(height: kSpace3),
-                _buildHolidaySection(context),
-                const SizedBox(height: kSpace6),
-                const DialHeading('铃声与响铃诊断'),
-                const SizedBox(height: kSpace2),
-                _buildRingtoneSection(context),
-                const SizedBox(height: kSpace3),
-                _buildDiagnosticSection(context),
-                const SizedBox(height: kSpace6),
-                const DialHeading('系统授权'),
-                const SizedBox(height: kSpace2),
-                _buildPermissionSection(context),
-                const SizedBox(height: kSpace3),
-                _buildMiuiSection(context),
-                const SizedBox(height: kSpace6),
-                const DialHeading('应用与显示'),
-                const SizedBox(height: kSpace2),
-                _buildOtherSection(context),
-                const SizedBox(height: kSpace3),
-                _buildAboutSection(context),
-              ],
-            ),
-          );
-        },
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTroubleshootingSection(BuildContext context) {
+    return _Card(
+      child: ExpansionTile(
+        key: const PageStorageKey<String>('settings-troubleshooting'),
+        tilePadding: EdgeInsets.zero,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        childrenPadding: const EdgeInsets.only(top: kSpace2),
+        leading: const Icon(Icons.help_outline_rounded, color: kBrandCopper),
+        title: const _SettingsTitle('响铃排障'),
+        subtitle: const Text('测试通知、小米 / HyperOS 和锁屏设置'),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildDiagnosticSection(context),
+          const SizedBox(height: kSpace3),
+          const _Divider(),
+          const SizedBox(height: kSpace3),
+          _buildMiuiSection(context),
+        ],
       ),
     );
   }
@@ -134,8 +154,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final autoLabel = autoType == WeekType.single ? '单休周' : '双休周';
     final resolvedLabel = resolvedType == WeekType.single ? '单休周' : '双休周';
 
-    return _Card(
-      title: '当前周设置',
+    return _SettingsSection(
+      title: '当前周',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -267,7 +287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildHolidaySection(BuildContext context) {
-    return _Card(
+    return _SettingsSection(
       title: '法定节假日',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,7 +344,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : _ringtoneTitle;
 
     return _Card(
-      title: '铃声设置',
+      title: '铃声与提醒',
       child: Column(
         children: [
           _RowTile(
@@ -380,6 +400,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: _volumeRamp,
             onChanged: (v) => setState(() => _volumeRamp = v),
           ),
+          const _Divider(),
+          _SwitchTile(
+            label: '震动',
+            value: _vibration,
+            onChanged: (v) => setState(() => _vibration = v),
+          ),
+          const _Divider(),
+          _SwitchTile(
+            label: '夜间模式',
+            subtitle: '23:00–07:00 静音',
+            value: _nightMode,
+            onChanged: (v) => setState(() => _nightMode = v),
+          ),
         ],
       ),
     );
@@ -388,8 +421,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ── Notification diag ──────────────────────────────────────────────────
 
   Widget _buildDiagnosticSection(BuildContext context) {
-    return _Card(
-      title: '通知诊断',
+    return _SettingsSection(
+      title: '通知测试',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -433,15 +466,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildPermissionSection(BuildContext context) {
     return _Card(
-      title: '权限检测',
+      title: '响铃权限',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '闹钟启用状态在闹钟列表管理。这里查看或调整 Android 系统授权。',
-            style: TextStyle(fontSize: 13, color: kBrandTextSecondary),
-          ),
-          const SizedBox(height: kSpace3),
+          if (defaultTargetPlatform == TargetPlatform.android) ...[
+            const SizedBox(
+              width: double.infinity,
+              child: ExactAlarmPermissionTile(),
+            ),
+            const _Divider(),
+          ],
           _PermissionButton(
             icon: Icons.notifications_rounded,
             label: '通知权限',
@@ -459,11 +494,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               }
             },
           ),
-          const SizedBox(height: kSpace2),
-          if (defaultTargetPlatform == TargetPlatform.android) ...[
-            const ExactAlarmPermissionTile(),
-            const SizedBox(height: kSpace2),
-          ],
+          const _Divider(),
           _PermissionButton(
             icon: Icons.battery_charging_full,
             label: '忽略电池优化',
@@ -489,8 +520,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ── MIUI diag ──────────────────────────────────────────────────────────
 
   Widget _buildMiuiSection(BuildContext context) {
-    return _Card(
-      title: 'Android 闹钟诊断',
+    return _SettingsSection(
+      title: '安卓设备设置',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -589,35 +620,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  // ── Other ──────────────────────────────────────────────────────────────
-
-  Widget _buildOtherSection(BuildContext context) {
-    return _Card(
-      title: '其他',
-      child: Column(
-        children: [
-          _SwitchTile(
-            label: '震动',
-            value: _vibration,
-            onChanged: (v) => setState(() => _vibration = v),
-          ),
-          const _Divider(),
-          _SwitchTile(
-            label: '夜间模式 (23:00-7:00 静音)',
-            subtitle: '夜间时段自动静音闹钟',
-            value: _nightMode,
-            onChanged: (v) => setState(() => _nightMode = v),
-          ),
-        ],
-      ),
-    );
-  }
-
   // ── About ──────────────────────────────────────────────────────────────
 
   Widget _buildAboutSection(BuildContext context) {
     return _Card(
-      title: '关于',
       child: InkWell(
         onTap: () {
           Navigator.push(
@@ -655,7 +661,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '战马闹钟',
+                    '关于战马闹钟',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -681,15 +687,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
 // ── Shared widgets ──────────────────────────────────────────────────────────
 
 class _Card extends StatelessWidget {
-  final String title;
+  final String? title;
   final Widget child;
-  const _Card({required this.title, required this.child});
+  const _Card({this.title, required this.child});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(kSpace5),
+      padding: const EdgeInsets.symmetric(horizontal: kSpace4, vertical: kSpace3),
       decoration: BoxDecoration(
         color: kBrandSurface,
         borderRadius: BorderRadius.circular(kRadiusLg),
@@ -698,21 +704,49 @@ class _Card extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: kBrandCopperDeep,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: kSpace3),
+          if (title case final title?) ...[
+            _SettingsTitle(title),
+            const SizedBox(height: kSpace2),
+          ],
           child,
         ],
       ),
     );
   }
+}
+
+class _SettingsTitle extends StatelessWidget {
+  const _SettingsTitle(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      title,
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: kBrandTextPrimary,
+      ),
+    ),
+  );
+}
+
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection({required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(title, style: Theme.of(context).textTheme.labelLarge),
+      const SizedBox(height: kSpace2),
+      child,
+    ],
+  );
 }
 
 class _RowTile extends StatelessWidget {
@@ -732,8 +766,9 @@ class _RowTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(kRadiusSm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: kSpace1),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(vertical: kSpace2),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -803,10 +838,8 @@ class _SwitchTile extends StatelessWidget {
             ],
           ),
         ),
-        Transform.scale(
-          scale: 0.85,
-          child: Switch(value: value, onChanged: onChanged),
-        ),
+        const SizedBox(width: kSpace2),
+        Switch(value: value, onChanged: onChanged),
       ],
     );
   }
@@ -835,10 +868,14 @@ class _TypeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(kRadiusSm),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: kSpace3, vertical: 6),
+        constraints: const BoxConstraints(minHeight: 48),
+        alignment: Alignment.center,
+        width: 84,
+        padding: const EdgeInsets.symmetric(horizontal: kSpace2, vertical: 6),
         decoration: BoxDecoration(
           color: active ? activeColor : activeColor.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(kRadiusSm),
@@ -849,6 +886,7 @@ class _TypeChip extends StatelessWidget {
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
             fontWeight: active ? FontWeight.w600 : FontWeight.w500,
@@ -934,13 +972,13 @@ class _PermissionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
+    return TextButton(
       onPressed: onTap,
-      style: OutlinedButton.styleFrom(
+      style: TextButton.styleFrom(
         foregroundColor: kBrandTextPrimary,
-        side: const BorderSide(color: kBrandOutlineVariant),
+        minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(
-          horizontal: kSpace3,
+          horizontal: kSpace2,
           vertical: kSpace2,
         ),
         shape: RoundedRectangleBorder(

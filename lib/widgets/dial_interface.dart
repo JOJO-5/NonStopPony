@@ -5,6 +5,9 @@ import '../app.dart';
 const kDialFace = Color(0xFFF5FCFF);
 const kDialLight = Color(0xFF132D38);
 const kDialMark = Color(0xFF166472);
+const kDialScreenPadding = EdgeInsets.fromLTRB(
+  kSpace5, kSpace3, kSpace5, kSpace6,
+);
 
 class DialHeading extends StatelessWidget {
   const DialHeading(this.title, {super.key, this.detail});
@@ -228,7 +231,7 @@ class DialLockLayout extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Padding(
-                  padding: const EdgeInsets.all(kSpace5),
+                  padding: kDialScreenPadding,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -63,7 +63,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     kSpace5,
                     kSpace3,
                   ),
-                  child: DialHeading('工作与休息', detail: '日程'),
+                  child: DialHeading('工作与休息', detail: '日程概览'),
                 ),
                 _buildMonthNavigation(),
                 const SizedBox(height: kSpace4),
@@ -84,7 +84,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   Widget _buildMonthNavigation() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: kSpace5),
       child: DialPlate(
         child: Row(
           children: [
@@ -115,7 +115,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   Widget _buildLegend() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: kSpace5),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(

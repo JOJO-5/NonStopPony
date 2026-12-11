@@ -163,7 +163,7 @@ class _AboutScreenState extends State<AboutScreen>
         elevation: 0,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: kSpace5),
+        padding: const EdgeInsets.fromLTRB(kSpace5, 0, kSpace5, kSpace6),
         child: Column(
           children: [
             const SizedBox(height: kSpace8),

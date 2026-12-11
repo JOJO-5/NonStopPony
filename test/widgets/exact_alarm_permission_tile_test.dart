@@ -155,7 +155,7 @@ void main() {
       await tester.pumpAndSettle();
       final notificationButton = find.ancestor(
         of: find.text('通知权限'),
-        matching: find.byType(OutlinedButton),
+        matching: find.byType(TextButton),
       );
       await tester.ensureVisible(notificationButton);
       await tester.pumpAndSettle();

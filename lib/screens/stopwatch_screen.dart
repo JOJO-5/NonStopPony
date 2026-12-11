@@ -68,7 +68,7 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
           body: SafeArea(
             child: ListView(
               controller: _scrollController,
-              padding: const EdgeInsets.all(kSpace5),
+              padding: kDialScreenPadding,
               children: [
                 const DialHeading('秒表计次'),
                 const SizedBox(height: kSpace4),

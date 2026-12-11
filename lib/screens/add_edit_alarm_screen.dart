@@ -143,12 +143,7 @@ class _AddEditAlarmScreenState extends State<AddEditAlarmScreen> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                kSpace5,
-                kSpace4,
-                kSpace5,
-                kSpace6,
-              ),
+              padding: kDialScreenPadding,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

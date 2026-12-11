@@ -208,7 +208,7 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         return Scaffold(
           body: SafeArea(
             child: ListView(
-              padding: const EdgeInsets.all(kSpace5),
+              padding: kDialScreenPadding,
               children: [
                 const DialHeading('倒计时'),
                 const SizedBox(height: kSpace4),
