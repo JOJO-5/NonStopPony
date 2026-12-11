@@ -21,7 +21,8 @@
     <application
         android:label="战马闹钟"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/frozen_horse_launcher"
+        android:roundIcon="@mipmap/frozen_horse_launcher_round">
         <activity
             android:name=".MainActivity"
             android:exported="true"
