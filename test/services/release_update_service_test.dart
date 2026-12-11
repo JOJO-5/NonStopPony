@@ -76,6 +76,18 @@ void main() {
         abis: [entry.key],
       )!;
       expect(update.versionCode, entry.value);
+      expect(ReleaseUpdateClient.isOfficialDownload(update), isTrue);
+      final wrongTag = ReleaseUpdate(
+        versionName: update.versionName,
+        versionCode: update.versionCode,
+        abi: update.abi,
+        url: Uri.parse(
+          update.url.toString().replaceFirst('2010', '${update.versionCode}'),
+        ),
+        size: update.size,
+        sha256: update.sha256,
+      );
+      expect(ReleaseUpdateClient.isOfficialDownload(wrongTag), isFalse);
       expect(update.archiveArguments('/sample')['versionCode'], entry.value);
     }
     final rc = release()..['tag_name'] = 'v2.0.9+2011';

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter/services.dart';
 
 class ReleaseUpdateException implements Exception {
@@ -165,6 +165,18 @@ class ReleaseUpdateClient {
       uri.pathSegments.length > 1 &&
       uri.pathSegments.first == 'github-production-release-asset';
 
+  @visibleForTesting
+  static bool isOfficialDownload(ReleaseUpdate update) {
+    final offset = ReleaseUpdate._abiVersionOffsets[update.abi];
+    if (offset == null || update.versionCode <= offset) return false;
+    final baseCode = update.versionCode - offset;
+    return ReleaseUpdate._isOfficialAsset(
+      update.url,
+      'v${update.versionName}+$baseCode',
+      update.abi,
+    );
+  }
+
   Future<ReleaseUpdate?> check() async {
     const channel = MethodChannel('com.example.alarm_clock/release_update');
     final device = await channel.invokeMapMethod<String, dynamic>('device');
@@ -210,11 +222,7 @@ class ReleaseUpdateClient {
     void Function(int bytes) progress,
   ) async {
     // Revalidate even if the caller constructed a ReleaseUpdate directly.
-    if (!ReleaseUpdate._isOfficialAsset(
-      update.url,
-      'v${update.versionName}+${update.versionCode}',
-      update.abi,
-    )) {
+    if (!isOfficialDownload(update)) {
       throw const ReleaseUpdateException('source');
     }
     final client = HttpClient()
