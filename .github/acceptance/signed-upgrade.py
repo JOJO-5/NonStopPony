@@ -49,9 +49,13 @@ try:
     assert tap('添加闹钟'), 'Could not open signed stable alarm editor'
     assert tap('一次性 · 响铃一次'), 'Could not open repeat options'
     assert tap('每天 · 周一至周日'), 'Could not choose daily repeat'
-    if not tap('保存',1):
-        shell('input','swipe','350','960','350','610','600')
-        assert tap('保存'), 'Could not save baseline repeating alarm'
+    for _ in range(6):
+        if tap('保存',1):
+            break
+        shell('input','swipe','335','1040','330','380','630')
+        time.sleep(.5)
+    else:
+        raise AssertionError('Could not save baseline repeating alarm after scrolling')
     target=1797231600
     assert 30 < target-int(shell('date','+%s')) < 300
     (out/'alarm-before.txt').write_text(shell('dumpsys','alarm'))
