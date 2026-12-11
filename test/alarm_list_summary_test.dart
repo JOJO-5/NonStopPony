@@ -19,6 +19,7 @@ import 'package:alarm_clock/widgets/repeat_picker.dart';
 import 'package:alarm_clock/widgets/dial_interface.dart';
 import 'package:alarm_clock/widgets/glass_selection.dart';
 import 'package:alarm_clock/widgets/glass_refraction.dart';
+import 'package:alarm_clock/widgets/home_glass_background.dart';
 import 'package:alarm_clock/widgets/ice_background.dart';
 import 'package:alarm_clock/widgets/tasks/math_challenge.dart';
 
@@ -460,6 +461,7 @@ void main() {
   ) async {
     await pumpNarrowHome(tester, highContrast: true);
     expect(find.byType(IceBackground), findsNothing);
+    expect(find.byType(HomeGlassBackground), findsNothing);
     final capsule = find.byType(GlassSelection);
     final initial = tester.getRect(capsule);
     await tester.tap(find.text('计时').hitTestable());
@@ -475,7 +477,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('the same fixed ice artwork stays behind content across tabs', (
+  testWidgets('the new static lens appears behind the alarm tab only', (
     tester,
   ) async {
     await pumpNarrowHome(
@@ -483,66 +485,37 @@ void main() {
       size: const Size(390, 844),
       provider: previewAlarms(),
     );
-    final background = find.byType(IceBackground);
-    final original = tester.getRect(background);
-    final lens = find.descendant(
-      of: background,
-      matching: find.byType(GlassRefraction),
-    );
-    expect(lens, findsNWidgets(2));
-    for (final widget in tester.widgetList<GlassRefraction>(lens)) {
-      expect(widget.child, isA<CustomPaint>());
-      expect(widget.shaderAsset, 'shaders/ice_rim.frag');
-      expect(widget.blurFallback, isFalse);
-    }
-    expect(
-      find.descendant(of: lens, matching: find.byType(Text)),
-      findsNothing,
-    );
+    final homeGlass = find.byType(HomeGlassBackground);
+    final original = tester.getRect(homeGlass);
+    expect(original.size, const Size(390, 844));
+    expect(find.byType(IceBackground), findsNothing);
     expect(find.text('工作日起床').hitTestable(), findsOneWidget);
-    for (final label in ['日程', '计时', '秒表', '设置']) {
-      final nav = find.descendant(
-        of: find.byType(HomeScreen),
-        matching: find.widgetWithText(InkWell, label).hitTestable(),
-      );
-      await tester.tap(nav);
-      await tester.pumpAndSettle();
-      expect(tester.getRect(background), original);
-      expect(tester.takeException(), isNull);
-    }
-  });
-
-  testWidgets('a background tap and tab change each run a bounded shimmer', (
-    tester,
-  ) async {
-    await pumpNarrowHome(tester, size: const Size(390, 844));
-    final ice = tester.widget<IceBackground>(find.byType(IceBackground));
-    expect(ice.pulses.value, 0);
-    expect(tester.hasRunningAnimations, isFalse);
     await tester.tapAt(const Offset(335, 660));
     await tester.pump();
-    expect(ice.pulses.value, 1);
-    expect(tester.hasRunningAnimations, isTrue);
-    await tester.pump(const Duration(milliseconds: 680));
     expect(tester.hasRunningAnimations, isFalse);
 
-    await tester.tap(find.widgetWithText(InkWell, '设置').hitTestable());
-    await tester.pump();
-    expect(ice.pulses.value, 2);
-    expect(tester.hasRunningAnimations, isTrue);
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(tester.hasRunningAnimations, isFalse);
-
-    final settings = find.text('响铃排障');
-    await tester.ensureVisible(settings);
+    for (final label in ['日程', '计时', '秒表', '设置']) {
+      await tester.tap(find.widgetWithText(InkWell, label).hitTestable());
+      await tester.pumpAndSettle();
+      expect(homeGlass, findsNothing);
+      final otherBackground = find.byType(IceBackground);
+      expect(tester.getRect(otherBackground), original);
+      expect(
+        find.descendant(
+          of: otherBackground,
+          matching: find.byType(GlassRefraction),
+        ),
+        findsNWidgets(2),
+      );
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(find.widgetWithText(InkWell, '闹钟').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(settings);
-    await tester.pumpAndSettle();
-    expect(find.text('打开系统应用设置'), findsOneWidget);
-    expect(ice.pulses.value, 2);
+    expect(tester.getRect(homeGlass), original);
+    expect(find.text('工作日起床').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('reduced motion leaves the static ice and skips both pulses', (
+  testWidgets('home glass and the settings backdrop respect reduced motion', (
     tester,
   ) async {
     await pumpNarrowHome(
@@ -550,13 +523,23 @@ void main() {
       size: const Size(390, 844),
       reduceMotion: true,
     );
-    final ice = tester.widget<IceBackground>(find.byType(IceBackground));
+    expect(find.byType(HomeGlassBackground), findsOneWidget);
     await tester.tapAt(const Offset(335, 660));
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isFalse);
     await tester.tap(find.widgetWithText(InkWell, '设置').hitTestable());
     await tester.pumpAndSettle();
+    final ice = tester.widget<IceBackground>(find.byType(IceBackground));
     expect(ice.pulses.value, 0);
-    expect(find.byType(IceBackground), findsOneWidget);
     expect(find.text('精确闹钟权限'), findsOneWidget);
+
+    final troubleshooting = find.text('响铃排障');
+    await tester.ensureVisible(troubleshooting);
+    await tester.pumpAndSettle();
+    await tester.tap(troubleshooting);
+    await tester.pumpAndSettle();
+    expect(find.text('打开系统应用设置'), findsOneWidget);
+    expect(ice.pulses.value, 0);
   });
 
   testWidgets('tab navigation and timing controls remain usable at 200%', (

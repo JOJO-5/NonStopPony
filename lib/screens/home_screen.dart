@@ -9,6 +9,7 @@ import 'stopwatch_screen.dart';
 import 'settings_screen.dart';
 import '../app.dart';
 import '../widgets/glass_selection.dart';
+import '../widgets/home_glass_background.dart';
 import '../widgets/ice_background.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -142,7 +143,10 @@ class _HomeScreenState extends State<HomeScreen>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (!contrast) IceBackground(pulses: _icePulses),
+          if (!contrast)
+            _currentIndex == 0
+                ? const HomeGlassBackground()
+                : IceBackground(pulses: _icePulses),
           Scaffold(
             // The alarm list reserves the dock inset at the end of its scroll.
             extendBody: _currentIndex == 0,
@@ -158,7 +162,10 @@ class _HomeScreenState extends State<HomeScreen>
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 excludeFromSemantics: true,
-                onTap: contrast || MediaQuery.disableAnimationsOf(context)
+                onTap:
+                    _currentIndex == 0 ||
+                        contrast ||
+                        MediaQuery.disableAnimationsOf(context)
                     ? null
                     : _pulseIce,
                 child: IndexedStack(index: _currentIndex, children: _screens),
