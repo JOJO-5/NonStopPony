@@ -1,7 +1,7 @@
-name: Alarm release candidate build and tests
+name: Watchface redesign build and tests
 on:
   push:
-    branches: [verify/exact-alarm-permission-ui]
+    branches: [verify/watchface-redesign-build]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f3b2ed84630bd5b75d9fd56f37b432945b0e740e
+          ref: 2651f351f9820905c29b82dacfcd54a2e2768f2f
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -53,7 +53,7 @@ jobs:
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: NonStopPony-x86_64-rc-f3b2ed8
+          name: NonStopPony-watchface-redesign-x86_64
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/SHA256SUMS
