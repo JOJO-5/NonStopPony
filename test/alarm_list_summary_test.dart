@@ -419,6 +419,59 @@ void main() {
     );
   }
 
+  testWidgets(
+    'glass stretches in the tap direction and settles after retargeting',
+    (tester) async {
+      await pumpNarrowHome(tester);
+      final capsule = find.byType(GlassSelection);
+      final initial = tester.getRect(capsule);
+      final timer = find.text('计时').hitTestable();
+      final timerPosition = tester.getCenter(timer);
+
+      await tester.tap(timer);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final rightFlow = tester.getRect(capsule);
+      expect(rightFlow.center.dx, greaterThan(initial.center.dx));
+      expect(rightFlow.width, greaterThan(initial.width + 10));
+      expect(tester.widget<GlassSelection>(capsule).flow, greaterThan(0));
+      expect(tester.getCenter(timer), timerPosition);
+
+      await tester.tap(find.text('闹钟').hitTestable());
+      await tester.pump();
+      expect(
+        tester.getRect(capsule).center.dx,
+        closeTo(rightFlow.center.dx, 1),
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getRect(capsule).center.dx, lessThan(rightFlow.center.dx));
+      expect(tester.widget<GlassSelection>(capsule).flow, lessThan(0));
+      await tester.pump(const Duration(milliseconds: 190));
+      expect(tester.getRect(capsule), initial);
+      expect(tester.widget<GlassSelection>(capsule).flow, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('high contrast slides an opaque capsule without deformation', (
+    tester,
+  ) async {
+    await pumpNarrowHome(tester, highContrast: true);
+    final capsule = find.byType(GlassSelection);
+    final initial = tester.getRect(capsule);
+    await tester.tap(find.text('计时').hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.getRect(capsule).center.dx, greaterThan(initial.center.dx));
+    expect(tester.getSize(capsule).width, closeTo(initial.width, 0.01));
+    expect(tester.widget<GlassSelection>(capsule).flow, 0);
+    expect(
+      find.descendant(of: capsule, matching: find.byType(ImageFiltered)),
+      findsNothing,
+    );
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('tab navigation and timing controls remain usable at 200%', (
     tester,
   ) async {
@@ -427,23 +480,19 @@ void main() {
     Future<void> openTab(String label) async {
       final tab = find.text(label).hitTestable();
       expect(tab, findsOneWidget);
+      final tabCenter = tester.getCenter(tab).dx;
       await tester.tap(tab);
+      await tester.pump();
+      final capsule = find.byType(GlassSelection);
+      expect(
+        tester.getCenter(capsule).dx,
+        closeTo(tabCenter, 1),
+      );
+      expect(tester.widget<GlassSelection>(capsule).flow, 0);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
 
-    // The selected capsule responds immediately under reduced motion.
-    expect(
-      tester
-          .widgetList<AnimatedAlign>(
-            find.descendant(
-              of: find.byType(HomeScreen),
-              matching: find.byType(AnimatedAlign),
-            ),
-          )
-          .any((widget) => widget.duration == Duration.zero),
-      isTrue,
-    );
     await openTab('日程');
     expect(find.text('工作与休息'), findsOneWidget);
     await tester.tap(find.byTooltip('下个月'));

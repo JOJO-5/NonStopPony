@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 /// The selected tab refracts a dedicated decorative surface. The dock labels
 /// and anything else on screen are outside the filter's input.
 class GlassSelection extends StatefulWidget {
-  const GlassSelection({super.key});
+  const GlassSelection({super.key, this.flow = 0});
+
+  final double flow;
 
   @override
   State<GlassSelection> createState() => _GlassSelectionState();
@@ -45,12 +47,25 @@ class _GlassSelectionState extends State<GlassSelection> {
   Widget build(BuildContext context) {
     final contrast = MediaQuery.highContrastOf(context);
     final radius = BorderRadius.circular(20);
+    final glow = widget.flow.abs();
     return ClipRRect(
       borderRadius: radius,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: radius,
+          gradient: contrast || glow == 0
+              ? null
+              : RadialGradient(
+                  center: Alignment(0.92 * widget.flow.sign, -0.8),
+                  radius: 0.58,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.82 * glow),
+                    const Color(0xFFECFDFF).withValues(alpha: 0.40 * glow),
+                    const Color(0x00ECFDFF),
+                  ],
+                  stops: const [0, 0.34, 1],
+                ),
           border: Border.all(
             color: contrast ? const Color(0xFF226D79) : const Color(0xD9FFFFFF),
           ),

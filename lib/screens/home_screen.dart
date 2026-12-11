@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'alarm_list_screen.dart';
 import 'schedule_screen.dart';
@@ -14,8 +16,63 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  double _dockFrom = 0;
+  double _dockFlowFrom = 0;
+  late final _dockMotion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+    value: 1,
+  );
+
+  double get _dockPosition => lerpDouble(
+    _dockFrom,
+    _currentIndex.toDouble(),
+    kCurveOut.transform(_dockMotion.value),
+  )!;
+
+  double get _dockFlow {
+    final t = _dockMotion.value;
+    final remaining = 1 - t;
+    final direction = (_currentIndex - _dockFrom).sign;
+    // The deformation peaks early in the travel and settles at the destination.
+    return (remaining *
+            remaining *
+            (_dockFlowFrom * remaining + 6.75 * t * direction))
+        .clamp(-1.0, 1.0);
+  }
+
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    final start = _dockPosition;
+    final flow = _dockFlow;
+    setState(() {
+      _dockFrom = start;
+      _dockFlowFrom = flow;
+      _currentIndex = index;
+    });
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _dockMotion.value = 1;
+    } else {
+      _dockMotion.forward(from: 0);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) && _dockMotion.isAnimating) {
+      _dockMotion.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _dockMotion.dispose();
+    super.dispose();
+  }
 
   static const _tabs = <_TabEntry>[
     _TabEntry(
@@ -83,26 +140,44 @@ class _HomeScreenState extends State<HomeScreen> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final cellWidth = constraints.maxWidth / _tabs.length;
-                  final thumbPosition =
-                      -1.0 + 2.0 * _currentIndex / (_tabs.length - 1);
+                  final rtl = Directionality.of(context) == TextDirection.rtl;
                   return Stack(
                     children: [
                       Positioned.fill(
                         child: IgnorePointer(
-                          child: AnimatedAlign(
-                            alignment: Alignment(thumbPosition, 0),
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : kMotionFast,
-                            curve: kCurveOut,
-                            child: Padding(
-                              padding: const EdgeInsets.all(2),
-                              child: SizedBox(
-                                width: cellWidth - kSpace1,
-                                height: double.infinity,
-                                child: const GlassSelection(),
-                              ),
-                            ),
+                          child: AnimatedBuilder(
+                            animation: _dockMotion,
+                            builder: (context, _) {
+                              final position = rtl
+                                  ? _tabs.length - 1 - _dockPosition
+                                  : _dockPosition;
+                              final flow = contrast
+                                  ? 0.0
+                                  : rtl
+                                  ? -_dockFlow
+                                  : _dockFlow;
+                              final extension = cellWidth * 0.23 * flow.abs();
+                              final width = cellWidth - kSpace1 + extension;
+                              final center = (position + 0.5) * cellWidth;
+                              final left =
+                                  (center -
+                                          width / 2 +
+                                          extension * 0.23 * flow.sign)
+                                      .clamp(
+                                        2.0,
+                                        constraints.maxWidth - width - 2,
+                                      );
+                              final inset = 2 + 1.5 * flow.abs();
+                              return Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  left,
+                                  inset,
+                                  constraints.maxWidth - left - width,
+                                  inset,
+                                ),
+                                child: GlassSelection(flow: flow),
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -114,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: isActive ? tab.activeIcon : tab.icon,
                             label: tab.label,
                             isActive: isActive,
-                            onTap: () => setState(() => _currentIndex = i),
+                            onTap: () => _selectTab(i),
                           );
                         }),
                       ),
