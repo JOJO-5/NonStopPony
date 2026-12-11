@@ -1,0 +1,52 @@
+name: Glass rim independent motion check
+
+on:
+  push:
+    branches: [verify/glass-rim-motion]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch the trial APK already built at d6fbd1b
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48777331498
+          name: NonStopPony-glass-rim-experiment-x86_64
+          path: trial-apk
+      - name: Verify and stage the trial APK
+        run: |
+          (cd trial-apk && sha256sum -c SHA256SUMS)
+          test "$(cat trial-apk/SOURCE_COMMIT)" = d6fbd1b3941253cea3b3e80cf2571c705e01a19b
+          mkdir -p build/app/outputs/flutter-apk
+          cp trial-apk/app-debug.apk build/app/outputs/flutter-apk/
+          sudo chmod a+rw /dev/kvm
+      - name: Save alarms and record the bottom dock on Impeller GLES
+        timeout-minutes: 7
+        env:
+          ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL: '5'
+        uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: Nexus 5X
+          cores: 4
+          ram-size: 3072M
+          emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
+          disable-animations: false
+          script: python3 -u .github/acceptance/glass-rim-motion.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glass-rim-motion
+          path: preview/
