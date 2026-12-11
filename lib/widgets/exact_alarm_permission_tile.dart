@@ -15,10 +15,13 @@ class ExactAlarmPermissionTile extends StatefulWidget {
 class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
     with WidgetsBindingObserver {
   static const _settings = MethodChannel('com.example.alarm_clock/settings');
+  static const _settingsLaunchGracePeriod = Duration(milliseconds: 750);
 
   _PermissionState _state = _PermissionState.checking;
   int _generation = 0;
   bool _opening = false;
+  bool _refreshing = false;
+  bool _showManualInstructions = false;
 
   @override
   void initState() {
@@ -40,6 +43,7 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
 
   Future<void> _refresh() async {
     final generation = ++_generation;
+    setState(() => _refreshing = true);
     bool? available;
     try {
       available = await _settings.invokeMethod<bool>('canScheduleExactAlarms');
@@ -50,6 +54,8 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
     }
     if (!mounted || generation != _generation) return;
     setState(() {
+      _refreshing = false;
+      if (available == true) _showManualInstructions = false;
       _state = switch (available) {
         true => _PermissionState.available,
         false => _PermissionState.denied,
@@ -59,32 +65,32 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
   }
 
   Future<void> _onTap() async {
-    if (_opening) return;
+    if (_opening || _refreshing) return;
     if (_state != _PermissionState.denied) {
       await _refresh();
       return;
     }
 
-    setState(() => _opening = true);
-    bool? opened;
+    setState(() {
+      _opening = true;
+      _showManualInstructions = true;
+    });
     try {
-      opened = await _settings.invokeMethod<bool>('openExactAlarmSettings');
+      final opened = await _settings.invokeMethod<bool>(
+        'openExactAlarmSettings',
+      );
+      if (opened == true && mounted) {
+        // The system can acknowledge the launch before it takes focus.
+        await Future<void>.delayed(_settingsLaunchGracePeriod);
+      }
     } on PlatformException {
-      // Recheck before displaying the OEM fallback.
+      // The manual instructions are already visible.
     } on MissingPluginException {
-      // Recheck before displaying the OEM fallback.
+      // The manual instructions are already visible.
     }
     if (!mounted) return;
-    setState(() => _opening = false);
-    if (opened == true) return; // Refresh after returning from Android Settings.
-
     await _refresh();
-    if (!mounted || _state == _PermissionState.available) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('未找到系统授权页面。可在系统设置中搜索「闹钟和提醒」。'),
-      ),
-    );
+    if (mounted) setState(() => _opening = false);
   }
 
   @override
@@ -96,7 +102,9 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
       _PermissionState.unavailable => '无法检测 · 点此重试',
     };
     return OutlinedButton(
-      onPressed: _opening || _state == _PermissionState.checking ? null : _onTap,
+      onPressed: _opening || _refreshing || _state == _PermissionState.checking
+          ? null
+          : _onTap,
       child: Row(
         children: [
           const Icon(Icons.alarm_rounded, size: 20),
@@ -107,6 +115,11 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
               children: [
                 const Text('精确闹钟权限'),
                 Text(description, style: Theme.of(context).textTheme.bodySmall),
+                if (_showManualInstructions)
+                  Text(
+                    '如果没有打开授权页面，可在系统设置中搜索「闹钟和提醒」。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
               ],
             ),
           ),

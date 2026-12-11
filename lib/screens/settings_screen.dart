@@ -435,7 +435,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             desc: '接收闹钟响铃通知',
             onTap: () async {
               final plugin = AlarmNotificationService();
-              await plugin.requestAndroidPermissions();
+              await plugin.requestAndroidPermissions(includeExactAlarm: false);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
