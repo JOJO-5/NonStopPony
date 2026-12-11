@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b3a54ffc1ca18590bae5acd67b0a18f5fd0c9666
+          ref: 8b42f194ce0337db0039f4d69c03840a25f05f0c
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -40,6 +40,8 @@ jobs:
               if (project.rootProject.name != 'gradle' && project.rootProject.projectDir.name != 'gradle') project.repositories.maven { url = uri(mirror) }
           }
           GRADLE
+      - name: Use Maven Central mirror for project dependencies on the runner
+        run: sed -i 's@mavenCentral()@maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }@g' android/settings.gradle.kts android/build.gradle.kts
       - run: flutter pub get
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub
@@ -53,7 +55,7 @@ jobs:
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: NonStopPony-x86_64-updater-b3a54ff
+          name: NonStopPony-x86_64-updater-8b42f19
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/SHA256SUMS
