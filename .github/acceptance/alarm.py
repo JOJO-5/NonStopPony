@@ -16,11 +16,12 @@ def tap(label, retries=6):
         try:
             root = tree()
             nodes=list(root.iter('node'))
+            (out/'last-ui.xml').write_bytes(ET.tostring(root, encoding='utf-8'))
             if _ == 0 or _ == retries-1:
                 print("UI:", [(n.get('package'),n.get('text'),n.get('content-desc')) for n in nodes if n.get('text') or n.get('content-desc')][:50],flush=True)
             for n in nodes:
                 name=n.get('content-desc','')+' '+n.get('text','')
-                if label in name:
+                if label in name and (n.get('package') == pkg or label in ('Allow','While using the app','OK','Got it','Skip','Not now','允许','确定','跳过')):
                     x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
                     if X>x and Y>y:
                         shell('input','tap',str((x+X)//2),str((y+Y)//2))
@@ -35,12 +36,20 @@ try:
     print(run('adb','install','-g','apk/app-debug.apk'),flush=True)
     print(shell('pm','path',pkg),flush=True)
     print(run('adb','root'),flush=True);run('adb','wait-for-device')
+    # Only the disposable emulator is changed. Make the stock launcher settle
+    # and keep system ANR popups from stealing focus; app focus is still checked.
+    assert shell('getprop','sys.boot_completed') == '1'
+    shell('settings','put','global','hide_error_dialogs','1')
+    shell('wm','size','720x1280')
+    shell('wm','density','280')
+    shell('input','keyevent','224')
+    shell('wm','dismiss-keyguard')
+    time.sleep(6)
     shell('settings','put','global','auto_time','0')
     shell('settings','put','global','auto_time_zone','0')
     shell('setprop','persist.sys.timezone','UTC')
-    shell('date','121406552026.00')
+    shell('date','121406572026.00')
     print('Guest clock',shell('date'),flush=True)
-    shell('dumpsys','deviceidle','whitelist','+'+pkg)
     run('adb','logcat','-c')
     print(shell('am','start','-W','-n',pkg+'/.MainActivity'),flush=True)
     for i in range(4):
@@ -50,7 +59,6 @@ try:
             if tap(system_label,1): break
     else:
         raise AssertionError('Add button inaccessible')
-    assert True, 'Add button inaccessible'
     assert tap('一次性'), 'Repeat menu inaccessible'
     assert tap('每天'), 'Daily option inaccessible'
     assert tap('保存'), 'Save inaccessible'
@@ -61,16 +69,22 @@ try:
     alarm_id,epoch,mode=match.groups()
     target=int(epoch)//1000
     assert datetime.fromtimestamp(target,timezone.utc)==datetime(2026,12,14,7,tzinfo=timezone.utc)
-    # Move only the guest clock, while still before the scheduled time.
-    shell('date','121406592026.05')
+    # Do not change the guest clock after scheduling; wait for real delivery.
+    assert mode in ('exact', 'alarmClock'), mode
+    assert int(shell('date','+%s')) < target, 'Setup ran past 07:00'
     shell('input','keyevent','223')
     print(shell('dumpsys','power').split('mWakefulness=')[1].splitlines()[0],flush=True)
     (out/'before.txt').write_text(shell('dumpsys','alarm'))
-    for _ in range(50):
+    deadline = time.monotonic() + 220
+    while time.monotonic() < deadline:
         if 'Player started alarmId='+alarm_id in logs(): break
         time.sleep(2)
     log=logs(); print(log,flush=True)
-    assert 'Alarm fired! alarmId='+alarm_id in log and 'Player started alarmId='+alarm_id in log
+    fired=next(l for l in log.splitlines() if 'Alarm fired! alarmId='+alarm_id+' ' in l+' ')
+    started=next(l for l in log.splitlines() if 'Player started alarmId='+alarm_id+' ' in l+' ')
+    for line in (fired, started):
+        stamp=float(line.strip().split()[0])
+        assert 0 <= stamp-target < 15, (stamp-target,line)
     shell('input','keyevent','224');shell('wm','dismiss-keyguard')
     assert tap('关闭'), 'Dismiss inaccessible'
     expected=(target+86400)*1000
