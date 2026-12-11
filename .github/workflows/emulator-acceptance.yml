@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8b42f194ce0337db0039f4d69c03840a25f05f0c
+          ref: d8549831060c3069142bb683d420261b44e057fc
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -55,7 +55,7 @@ jobs:
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: NonStopPony-x86_64-updater-8b42f19
+          name: NonStopPony-x86_64-updater-d854983
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/SHA256SUMS
