@@ -1,18 +1,42 @@
-name: Signed alarm upgrade verification
+name: Publish verified 2.0.9 Android release
 on:
   push:
-    branches: [verify/rc-signed-upgrade]
+    branches: [release/publish-2.0.9]
 permissions:
-  contents: read
+  contents: write
+  actions: read
+concurrency:
+  group: verified-release-2-0-9-2011
+  cancel-in-progress: false
 jobs:
-  apk:
+  release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 38
+    timeout-minutes: 48
+    env:
+      RELEASE_TAG: v2.0.9+2011
+      RELEASE_COMMIT: a11a2c28e27e9f7167dd6c15f6730254cc6fbd86
+      EXPECTED_TREE: 36a87fb783fecb455944a3e9f89060674d322306
+      GH_REPO: JOJO-5/NonStopPony
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b794dd234b9692dd50430abe215deb5d20d401be
+          ref: a11a2c28e27e9f7167dd6c15f6730254cc6fbd86
           persist-credentials: false
+      - name: Guard against unverified source or existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test "$(gh api "repos/$GH_REPO/branches/master" --jq '.commit.sha')" = "$RELEASE_COMMIT"
+          test "$(gh api "repos/$GH_REPO/actions/runs/48724235026" --jq '.conclusion')" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/48727202365" --jq '.conclusion')" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/48727190676" --jq '.conclusion')" = success
+          if gh release view "$RELEASE_TAG" --json isDraft >/dev/null 2>&1; then
+            echo "Release already exists; not overwriting it."
+            exit 1
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -21,30 +45,14 @@ jobs:
         with:
           flutter-version: '3.38.9'
           cache: true
-      - name: Use upstream Gradle distribution on runner
-        run: sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
-      - name: Resolve the committed dependency versions from pub.dev
-        run: sed -i 's@https://pub.flutter-io.cn@https://pub.dev@g' pubspec.lock
-      - name: Prefer the Google-hosted Maven Central mirror on this runner
+      - name: Fetch source dependencies on GitHub runners
         run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
-          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
-          beforeSettings { settings ->
-              settings.pluginManagement.repositories.maven { url = uri(mirror) }
-              settings.pluginManagement.repositories.gradlePluginPortal()
-              settings.dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
-          }
-          gradle.beforeProject { project ->
-              project.buildscript.repositories.maven { url = uri(mirror) }
-              if (project.rootProject.name != 'gradle' && project.rootProject.projectDir.name != 'gradle') project.repositories.maven { url = uri(mirror) }
-          }
-          GRADLE
-      - name: Use the Maven Central mirror for project dependencies on this runner
-        run: sed -i 's@mavenCentral()@maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }@g' android/settings.gradle.kts android/build.gradle.kts
-      - run: flutter pub get
-      - name: Build release-signed candidate for upgrade testing
-        timeout-minutes: 22
+          sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
+          sed -i 's@mavenCentral()@maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }@g' android/settings.gradle.kts android/build.gradle.kts
+          sed -i 's@https://pub.flutter-io.cn@https://pub.dev@g' pubspec.lock
+          flutter pub get
+      - name: Build signed Android packages
+        timeout-minutes: 26
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -58,50 +66,66 @@ jobs:
           trap 'rm -f android/key.properties android/app/release.keystore' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
           printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
-          flutter build apk --release --target-platform android-x64 --split-per-abi --build-name 2.0.9 --build-number 2011 --verbose
-          mkdir -p apk evidence
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk apk/candidate.apk
-      - name: Fetch signed baseline and compare signed APK identities
+          flutter build apk --release --obfuscate --split-debug-info=build/debug-info --split-per-abi
+          flutter build appbundle --release --obfuscate --split-debug-info=build/debug-info
+      - name: Verify Android package IDs, versions and same-ABI signing
         run: |
           set -euo pipefail
-          curl -fLsS --retry 3 --max-time 90 'https://github.com/JOJO-5/NonStopPony/releases/download/v2.0.8%2B2010/app-x86_64-release.apk' -o apk/baseline.apk
-          echo '5f3bceeb952ede50e6d0fdf6298f79829d83e90208430553512e07e698139eea  apk/baseline.apk' | sha256sum -c -
+          mkdir -p baseline evidence
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          test -x "$tools/apksigner" && test -x "$tools/aapt"
-          for version in baseline candidate; do
-            "$tools/apksigner" verify --verbose --print-certs "apk/$version.apk" > "evidence/$version-apksigner.txt" 2>&1 || { cat "evidence/$version-apksigner.txt"; exit 1; }
-            sed -nE 's/^.*certificate SHA-256 digest: ([0-9A-Fa-f]{64})\s*$/\1/p' "evidence/$version-apksigner.txt" | tr A-F a-f | sort -u > "evidence/$version-cert.txt"
-            if [ ! -s "evidence/$version-cert.txt" ]; then
-              cat "evidence/$version-apksigner.txt"
-              exit 1
-            fi
-            "$tools/aapt" dump badging "apk/$version.apk" > "evidence/$version-badging.txt"
-            head -n 1 "evidence/$version-badging.txt"
-            grep -Fq "package: name='com.example.alarm_clock'" "evidence/$version-badging.txt"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            name="app-$abi-release.apk"
+            curl -fLsS --retry 3 --max-time 90 "https://github.com/JOJO-5/NonStopPony/releases/download/v2.0.8%2B2010/$name" -o "baseline/$name"
           done
-          cmp evidence/baseline-cert.txt evidence/candidate-cert.txt
-          old=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" evidence/baseline-badging.txt)
-          new=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" evidence/candidate-badging.txt)
-          test -n "$old" && test -n "$new" && test "$new" -gt "$old"
-          echo "Approved signer and upgrade version: $old -> $new"
-      - uses: actions/checkout@v4
-        with:
-          path: harness
-          persist-credentials: false
-      - run: sudo chmod a+rw /dev/kvm
-      - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
-        with:
-          api-level: 34
-          target: default
-          arch: x86_64
-          profile: Nexus 5X
-          cores: 4
-          ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -no-metrics
-          disable-animations: true
-          script: python3 -u harness/.github/acceptance/signed-upgrade.py
+          printf '%s\n' \
+            '6e674f9a487bc0cbcce4de78845320edc9754db8261b8dfdc760f1848cbdd346  baseline/app-arm64-v8a-release.apk' \
+            '1d59365a07fe8d017115780037dba36a03f8464aeca407f3e8bd33aff30f1e0f  baseline/app-armeabi-v7a-release.apk' \
+            '5f3bceeb952ede50e6d0fdf6298f79829d83e90208430553512e07e698139eea  baseline/app-x86_64-release.apk' | sha256sum -c -
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            name="app-$abi-release.apk"
+            for stage in old new; do
+              file="baseline/$name"
+              if [ "$stage" = new ]; then file="build/app/outputs/flutter-apk/$name"; fi
+              "$tools/apksigner" verify --verbose --print-certs "$file" > "evidence/$stage-$abi-verification.txt"
+              sed -nE 's/^.*certificate SHA-256 digest: ([0-9A-Fa-f]{64})\s*$/\1/p' "evidence/$stage-$abi-verification.txt" | tr A-F a-f | sort -u > "evidence/$stage-$abi-cert.txt"
+              test -s "evidence/$stage-$abi-cert.txt"
+              "$tools/aapt" dump badging "$file" > "evidence/$stage-$abi-badging.txt"
+              grep -Fq "package: name='com.example.alarm_clock'" "evidence/$stage-$abi-badging.txt"
+            done
+            cmp "evidence/old-$abi-cert.txt" "evidence/new-$abi-cert.txt"
+            grep -Fq "versionName='2.0.9'" "evidence/new-$abi-badging.txt"
+            old=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" "evidence/old-$abi-badging.txt")
+            new=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" "evidence/new-$abi-badging.txt")
+            test -n "$old" && test -n "$new" && test "$new" -eq "$((old+1))"
+            echo "$abi: signer matched, $old -> $new"
+          done
+          jarsigner -verify build/app/outputs/bundle/release/app-release.aab > evidence/aab-verification.txt
+      - name: Stage, verify and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          ## 战马闹钟 2.0.9
+
+          - 设置页显示系统是否允许精确闹钟，返回设置后自动刷新；通知权限和精确闹钟权限分开申请。
+          - 修复部分安卓设备首次启动数据库初始化冲突造成的白屏。
+          - 修复窄屏首页空状态和编辑页星期选择栏的布局问题。
+          - 新增排程模式及计划、触发和播放启动的诊断日志，方便定位晚响。没有证实所有设备上的晚响原因。
+
+          Android 14 模拟器已验证同签名覆盖安装后，无需先打开新版，原闹钟仍能响铃并保留下一次计划。建议直接覆盖安装，无需卸载。应用内更新和整套视觉改版不在本版。
+          NOTES
+          test "$(gh api "repos/$GH_REPO/branches/master" --jq '.commit.sha')" = "$RELEASE_COMMIT"
+          gh release create "$RELEASE_TAG" --target "$RELEASE_COMMIT" --title '战马闹钟 2.0.9' --notes-file release-notes.md --draft \
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+            build/app/outputs/flutter-apk/app-x86_64-release.apk \
+            build/app/outputs/bundle/release/app-release.aab
+          gh release view "$RELEASE_TAG" --json assets,isDraft --jq '.isDraft and (.assets | length == 4 and all(.[]; .size > 0))' | grep -x true
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh release view "$RELEASE_TAG" --json tagName,isDraft,isPrerelease,url,assets
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: signed-upgrade-evidence
+          name: release-verification-evidence
           path: evidence
