@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d8549831060c3069142bb683d420261b44e057fc
+          ref: c8f72b8935dbf6384ab6673c894ce74c2ee20529
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -43,6 +43,7 @@ jobs:
       - name: Use the Maven Central mirror for project dependencies on this runner
         run: sed -i 's@mavenCentral()@maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }@g' android/settings.gradle.kts android/build.gradle.kts
       - run: flutter pub get
+      - run: flutter test test/services/release_update_service_test.dart test/widgets/release_update_panel_test.dart
       - name: Build release-signed candidate for upgrade testing
         timeout-minutes: 22
         env:

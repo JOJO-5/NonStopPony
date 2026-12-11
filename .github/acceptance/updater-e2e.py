@@ -68,6 +68,8 @@ try:
     capture('01-downloading')
     # Download is explicit. Wait until the SHA/identity/signer-verified client enables install.
     for _ in range(45):
+        if find(['APK 下载地址未通过官方来源检查。','APK 文件损坏或摘要不符，请重新下载。','无法连接 GitHub，请检查网络后重试。'],[pkg]) is not None:
+            raise AssertionError('Updater reached a terminal error; see last-ui.xml')
         n=find(['安装更新'],[pkg])
         if n is not None and n.get('enabled')=='true': break
         time.sleep(2)
