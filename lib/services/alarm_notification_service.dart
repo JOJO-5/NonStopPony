@@ -90,7 +90,7 @@ class AlarmNotificationService {
   /// Requests Android runtime permissions critical for alarm functionality.
   ///
   /// Must be called AFTER [runApp] when an Activity context is available.
-  Future<void> requestAndroidPermissions() async {
+  Future<void> requestAndroidPermissions({bool includeExactAlarm = true}) async {
     try {
       final androidPlugin =
           _plugin.resolvePlatformSpecificImplementation<
@@ -98,7 +98,9 @@ class AlarmNotificationService {
       if (androidPlugin == null) return;
 
       await androidPlugin.requestNotificationsPermission();
-      await androidPlugin.requestExactAlarmsPermission();
+      if (includeExactAlarm) {
+        await androidPlugin.requestExactAlarmsPermission();
+      }
     } catch (e) {
       debugPrint('Android permission request error: $e');
     }
