@@ -40,6 +40,8 @@ jobs:
               if (project.rootProject.name != 'gradle' && project.rootProject.projectDir.name != 'gradle') project.repositories.maven { url = uri(mirror) }
           }
           GRADLE
+      - name: Use the Maven Central mirror for project dependencies on this runner
+        run: sed -i 's@mavenCentral()@maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }@g' android/settings.gradle.kts android/build.gradle.kts
       - run: flutter pub get
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub
