@@ -37,6 +37,7 @@ DateTime upcoming(int hour, int minute) {
 class FakeAlarmProvider extends AlarmProvider {
   List<AlarmInfo> value = [];
   AlarmInfo? updated;
+  int? toggledId;
   Future<DateTime?> Function(AlarmInfo alarm)? resolve;
 
   @override
@@ -51,6 +52,11 @@ class FakeAlarmProvider extends AlarmProvider {
   @override
   Future<void> updateAlarm(AlarmInfo alarm) async {
     updated = alarm;
+  }
+
+  @override
+  Future<void> toggleAlarm(int id) async {
+    toggledId = id;
   }
 
   @override
@@ -149,22 +155,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('暂时无法获取下次响铃时间'), findsOneWidget);
 
-    provider.value = [];
     provider.resolve = null;
     provider.notifyListeners();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('暂无待响铃闹钟'), findsOneWidget);
+
+    provider.value = [];
+    provider.notifyListeners();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('还没有闹钟'), findsOneWidget);
   });
 
   Future<void> pumpNarrowHome(
     WidgetTester tester, {
     double textScale = 1,
     bool reduceMotion = false,
+    bool highContrast = false,
+    Size size = const Size(360, 640),
     NavigatorObserver? observer,
     FakeAlarmProvider? provider,
   }) async {
     tester.view.devicePixelRatio = 3;
-    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.physicalSize = size * 3;
     tester.view.padding = const FakeViewPadding(top: 72, bottom: 72);
     tester.view.viewPadding = tester.view.padding;
     addTearDown(tester.view.reset);
@@ -186,6 +198,7 @@ void main() {
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(textScale),
               disableAnimations: reduceMotion,
+              highContrast: highContrast,
             ),
             child: child!,
           ),
@@ -202,32 +215,98 @@ void main() {
   ) async {
     await pumpNarrowHome(tester);
     expect(find.text('还没有闹钟'), findsOneWidget);
-    expect(find.text('暂无待响铃闹钟'), findsOneWidget);
+    expect(find.text('添加闹钟').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('200% text keeps the empty-state add button visible and usable', (
+    tester,
+  ) async {
+    final observer = _PushObserver();
+    await pumpNarrowHome(tester, textScale: 2, observer: observer);
+    final title = tester.element(find.text('战马闹钟'));
+    expect(MediaQuery.textScalerOf(title).scale(23), 46);
+    expect(tester.takeException(), isNull);
+
+    final add = find.text('添加闹钟');
+    expect(add.hitTestable(), findsOneWidget);
+    final beforeTap = observer.pushes;
+    await tester.tap(add);
+    expect(observer.pushes, beforeTap + 1);
+  });
+
+  FakeAlarmProvider previewAlarms() => FakeAlarmProvider()
+    ..value = [
+      makeAlarm(
+        hour: 7,
+        minute: 0,
+      ).copyWith(label: '工作日起床', repeatType: RepeatType.weekdays),
+      makeAlarm(id: 2, hour: 8, minute: 30).copyWith(
+        label: '周末起床',
+        repeatType: RepeatType.weekends,
+        isEnabled: false,
+      ),
+    ]
+    ..resolve = (_) async => upcoming(7, 0);
+
+  testWidgets('390 × 844 dp shows the next ring, both alarms and add', (
+    tester,
+  ) async {
+    final alarms = previewAlarms();
+    await pumpNarrowHome(tester, size: const Size(390, 844), provider: alarms);
+    final summary = find.text('下一次响铃');
+    final active = find.text('工作日起床');
+    final inactive = find.text('周末起床');
+    expect(find.text('07:00'), findsNWidgets(2));
+    expect(find.text('添加闹钟').hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(summary).dy,
+      lessThan(tester.getTopLeft(active).dy),
+    );
+    expect(active.hitTestable(), findsOneWidget);
+    expect(inactive.hitTestable(), findsOneWidget);
+    final activeSwitch = find.descendant(
+      of: find.byType(AlarmTile).first,
+      matching: find.byType(Switch),
+    );
+    expect(tester.getSize(activeSwitch).height, greaterThanOrEqualTo(48));
+    await tester.tap(activeSwitch);
+    expect(alarms.toggledId, 1);
+    expect(find.byType(AddEditAlarmScreen), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    '200% text keeps the empty-state add button reachable by scrolling',
+    '360 dp at 200% can scroll the last alarm above the opaque dock',
     (tester) async {
-      final observer = _PushObserver();
-      await pumpNarrowHome(tester, textScale: 2, observer: observer);
-      final title = tester.element(find.text('战马闹钟'));
-      expect(MediaQuery.textScalerOf(title).scale(23), 46);
-      expect(tester.takeException(), isNull);
-
-      final emptyState = find.ancestor(
-        of: find.text('还没有闹钟'),
+      await pumpNarrowHome(
+        tester,
+        textScale: 2,
+        reduceMotion: true,
+        highContrast: true,
+        provider: previewAlarms(),
+      );
+      expect(find.text('添加闹钟').hitTestable(), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+      final list = find.descendant(
+        of: find.byType(AlarmListScreen),
         matching: find.byType(Scrollable),
       );
-      final add = find.descendant(of: emptyState, matching: find.text('添加闹钟'));
-      final position = tester.state<ScrollableState>(emptyState).position;
+      final position = tester.state<ScrollableState>(list).position;
       expect(position.maxScrollExtent, greaterThan(0));
-      await tester.drag(emptyState, Offset(0, -position.maxScrollExtent - 40));
+      position.jumpTo(position.maxScrollExtent);
       await tester.pumpAndSettle();
-      expect(add.hitTestable(), findsOneWidget);
-      final beforeTap = observer.pushes;
-      await tester.tap(add);
-      expect(observer.pushes, beforeTap + 1);
+      final lastAlarm = find.text('周末起床');
+      final dock = find.ancestor(
+        of: find.text('秒表'),
+        matching: find.byType(SafeArea),
+      );
+      expect(lastAlarm.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomLeft(lastAlarm).dy,
+        lessThan(tester.getTopLeft(dock).dy),
+      );
+      expect(tester.takeException(), isNull);
     },
   );
   for (final scale in [1.5, 2.0]) {

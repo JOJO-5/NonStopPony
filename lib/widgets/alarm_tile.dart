@@ -4,7 +4,6 @@ import '../models/alarm_info.dart';
 import '../models/week_schedule.dart';
 import '../providers/schedule_provider.dart';
 import '../app.dart';
-import 'dial_interface.dart';
 
 /// A tile displaying a single alarm with large time, repeat info, and toggle.
 class AlarmTile extends StatelessWidget {
@@ -24,69 +23,71 @@ class AlarmTile extends StatelessWidget {
     final isActive = alarm.isEnabled;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: kSpace5, vertical: 5),
+      margin: const EdgeInsets.symmetric(
+        horizontal: kSpace5,
+        vertical: kSpace1,
+      ),
       decoration: BoxDecoration(
         color: kBrandSurface,
-        borderRadius: BorderRadius.circular(kRadiusLg),
+        borderRadius: BorderRadius.circular(kRadiusMd),
         border: Border.all(
-          color: isActive
-              ? kBrandOutlineVariant
-              : kBrandOutlineVariant.withValues(alpha: 0.6),
-          width: 1,
+          color: MediaQuery.highContrastOf(context)
+              ? kBrandTextSecondary
+              : kBrandOutlineVariant,
         ),
-        boxShadow: isActive ? kShadowSoft : const [],
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(kRadiusLg),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(kRadiusLg),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              kSpace4,
-              kSpace4,
-              kSpace3,
-              kSpace4,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _TimeDisplay(alarm: alarm),
-                      const SizedBox(height: kSpace1),
-                      _MetaRow(alarm: alarm),
-                      const SizedBox(height: kSpace2),
-                      const Text(
-                        '编辑闹钟',
-                        style: TextStyle(
-                          color: kBrandCopperDeep,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+        borderRadius: BorderRadius.circular(kRadiusMd),
+        child: Semantics(
+          onTapHint: '编辑闹钟',
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(kRadiusMd),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                kSpace4,
+                kSpace3,
+                kSpace3,
+                kSpace3,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _TimeDisplay(alarm: alarm),
+                        const SizedBox(height: kSpace1),
+                        _MetaRow(alarm: alarm),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: kSpace2),
-                Semantics(
-                  label: '闹钟启用状态',
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Switch(value: isActive, onChanged: (_) => onToggle()),
-                      Text(
-                        isActive ? '已开启' : '已停用',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: kBrandTextSecondary,
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: kSpace2),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: kBrandTextMuted,
                   ),
-                ),
-              ],
+                  const SizedBox(width: kSpace2),
+                  Semantics(
+                    label: '闹钟启用状态',
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Switch(value: isActive, onChanged: (_) => onToggle()),
+                        Text(
+                          isActive ? '已开启' : '已停用',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: kBrandTextSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -108,10 +109,15 @@ class _TimeDisplay extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DialReadout(
+        Text(
           '$h:$m',
-          size: 35,
-          color: alarm.isEnabled ? kBrandTextPrimary : kBrandTextMuted,
+          style: TextStyle(
+            color: alarm.isEnabled ? kBrandTextPrimary : kBrandTextMuted,
+            fontSize: 32,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            height: 1.15,
+          ),
         ),
         if (alarm.label != null && alarm.label!.isNotEmpty)
           Text(
