@@ -1,4 +1,5 @@
 import re
+import shlex
 import subprocess as sp
 import time
 import xml.etree.ElementTree as ET
@@ -15,6 +16,12 @@ def snap(name):
     data=adb('exec-out','screencap','-p')
     assert data.startswith(b'\x89PNG'),name
     (out/(name+'.png')).write_bytes(data)
+def tap_frame(point, name):
+    x, y = point
+    command = f'input tap {int(x)} {int(y)}; sleep 0.11; screencap -p'
+    data = adb('exec-out', 'sh', '-c', shlex.quote(command))
+    assert data.startswith(b'\x89PNG'), name
+    (out / (name + '.png')).write_bytes(data)
 def nodes():
     for _ in range(4):
         try:
@@ -73,7 +80,7 @@ try:
                 if not tap('工作日',False):
                     shell('input','keyevent','4')
         assert tap('保存', pause=.5), 'Save not accessible'
-    time.sleep(4)
+    time.sleep(7)
     snap('03-home-static')
     record = sp.Popen([
         'adb','shell','screenrecord','--time-limit','8','--bit-rate','7200000',
@@ -81,14 +88,10 @@ try:
     ])
     time.sleep(.55)
     # Below the two alarms and above the dock, on the uncovered background.
-    shell('input','tap','630','1370')
-    time.sleep(.17)
-    snap('04-home-after-tap')
+    tap_frame((630, 1370), '04-home-after-tap')
     time.sleep(.70)
-    shell('input','tap',*tabs['设置'])
-    time.sleep(.17)
-    snap('05-settings-after-tab')
-    time.sleep(.66)
+    tap_frame(tabs['设置'], '05-settings-after-tab')
+    time.sleep(.82)
     snap('06-settings-static')
     assert position('精确闹钟权限', False), 'Settings did not open'
     assert position('默认铃声', False), 'Common preferences are missing'

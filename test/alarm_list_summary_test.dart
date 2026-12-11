@@ -523,7 +523,7 @@ void main() {
     await tester.pump();
     expect(ice.pulses.value, 1);
     expect(tester.hasRunningAnimations, isTrue);
-    await tester.pump(const Duration(milliseconds: 550));
+    await tester.pump(const Duration(milliseconds: 680));
     expect(tester.hasRunningAnimations, isFalse);
 
     await tester.tap(find.widgetWithText(InkWell, '设置').hitTestable());

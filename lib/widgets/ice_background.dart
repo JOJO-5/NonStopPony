@@ -19,7 +19,7 @@ class _IceBackgroundState extends State<IceBackground>
     with SingleTickerProviderStateMixin {
   late final _shimmer = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 540),
+    duration: const Duration(milliseconds: 660),
     value: 1,
   );
   bool _reduceMotion = false;
@@ -125,28 +125,33 @@ class _ShimmerPainter extends CustomPainter {
       height: size.height * 0.96,
     );
     final start = math.pi * (0.68 + 0.79 * Curves.easeInOut.transform(t));
-    const sweep = 0.68;
+    const sweep = 0.90;
     final alpha = math.sin(math.pi * t);
-    final colors = [
-      const Color(0x00F2FFFF),
-      Color.lerp(const Color(0x00E9FFFF), Colors.white, 0.94 * alpha)!,
-      const Color(0x00F2FFFF),
-    ];
-    canvas.drawArc(
-      oval,
-      start,
-      sweep,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 3.2
-        ..shader = SweepGradient(
-          startAngle: start,
-          endAngle: start + sweep,
-          colors: colors,
-        ).createShader(oval),
-    );
+    final midpoint = start + sweep / 2;
+    final hotspot = Alignment(math.cos(midpoint), math.sin(midpoint));
+    for (final (width, color, strength) in [
+      (8.0, const Color(0xFF82CAD7), 0.37),
+      (3.4, Colors.white, 0.94),
+    ]) {
+      canvas.drawArc(
+        oval,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = width
+          ..shader = RadialGradient(
+            center: hotspot,
+            radius: 0.24,
+            colors: [
+              color.withValues(alpha: strength * alpha),
+              color.withValues(alpha: 0),
+            ],
+          ).createShader(oval),
+      );
+    }
   }
 
   @override
