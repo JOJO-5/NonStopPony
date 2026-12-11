@@ -293,7 +293,12 @@ void main() {
     // The selected capsule responds immediately under reduced motion.
     expect(
       tester
-          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+          .widgetList<AnimatedAlign>(
+            find.descendant(
+              of: find.byType(HomeScreen),
+              matching: find.byType(AnimatedAlign),
+            ),
+          )
           .any((widget) => widget.duration == Duration.zero),
       isTrue,
     );
