@@ -62,7 +62,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kBrandWarmBg,
       appBar: AppBar(title: const Text('设置')),
       body: Consumer<ScheduleProvider>(
         builder: (context, provider, _) {

@@ -8,6 +8,7 @@ import 'stopwatch_screen.dart';
 import 'settings_screen.dart';
 import '../app.dart';
 import '../widgets/glass_selection.dart';
+import '../widgets/ice_background.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -122,85 +123,102 @@ class _HomeScreenState extends State<HomeScreen>
       boxShadow: contrast ? null : kShadowSoft,
     );
 
-    return Scaffold(
-      // The alarm list reserves the dock inset at the end of its scroll.
-      extendBody: _currentIndex == 0,
-      backgroundColor: kBrandWarmBg,
-      body: IndexedStack(index: _currentIndex, children: _screens),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(kSpace3, 0, kSpace3, kSpace2),
-          child: DecoratedBox(
-            decoration: bottomDockSurface,
-            child: Material(
-              type: MaterialType.transparency,
-              borderRadius: BorderRadius.circular(kRadiusXl),
-              clipBehavior: Clip.antiAlias,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final cellWidth = constraints.maxWidth / _tabs.length;
-                  final rtl = Directionality.of(context) == TextDirection.rtl;
-                  return Stack(
-                    children: [
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: AnimatedBuilder(
-                            animation: _dockMotion,
-                            builder: (context, _) {
-                              final position = rtl
-                                  ? _tabs.length - 1 - _dockPosition
-                                  : _dockPosition;
-                              final flow = contrast
-                                  ? 0.0
-                                  : rtl
-                                  ? -_dockFlow
-                                  : _dockFlow;
-                              final extension = cellWidth * 0.23 * flow.abs();
-                              final width = cellWidth - kSpace1 + extension;
-                              final center = (position + 0.5) * cellWidth;
-                              final left =
-                                  (center -
-                                          width / 2 +
-                                          extension * 0.23 * flow.sign)
-                                      .clamp(
-                                        2.0,
-                                        constraints.maxWidth - width - 2,
-                                      );
-                              final inset = 2 + 1.5 * flow.abs();
-                              return Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  left,
-                                  inset,
-                                  constraints.maxWidth - left - width,
-                                  inset,
-                                ),
-                                child: GlassSelection(flow: flow),
-                              );
-                            },
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (!contrast) const IceBackground(),
+        Scaffold(
+          // The alarm list reserves the dock inset at the end of its scroll.
+          extendBody: _currentIndex == 0,
+          backgroundColor: contrast ? kBrandWarmBg : Colors.transparent,
+          body: Theme(
+            data: Theme.of(context).copyWith(
+              scaffoldBackgroundColor: Colors.transparent,
+              appBarTheme: Theme.of(context).appBarTheme.copyWith(
+                backgroundColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+              ),
+            ),
+            child: IndexedStack(index: _currentIndex, children: _screens),
+          ),
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(kSpace3, 0, kSpace3, kSpace2),
+              child: DecoratedBox(
+                decoration: bottomDockSurface,
+                child: Material(
+                  type: MaterialType.transparency,
+                  borderRadius: BorderRadius.circular(kRadiusXl),
+                  clipBehavior: Clip.antiAlias,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cellWidth = constraints.maxWidth / _tabs.length;
+                      final rtl =
+                          Directionality.of(context) == TextDirection.rtl;
+                      return Stack(
+                        children: [
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: AnimatedBuilder(
+                                animation: _dockMotion,
+                                builder: (context, _) {
+                                  final position = rtl
+                                      ? _tabs.length - 1 - _dockPosition
+                                      : _dockPosition;
+                                  final flow = contrast
+                                      ? 0.0
+                                      : rtl
+                                      ? -_dockFlow
+                                      : _dockFlow;
+                                  final extension =
+                                      cellWidth * 0.23 * flow.abs();
+                                  final width = cellWidth - kSpace1 + extension;
+                                  final center = (position + 0.5) * cellWidth;
+                                  final left =
+                                      (center -
+                                              width / 2 +
+                                              extension * 0.23 * flow.sign)
+                                          .clamp(
+                                            2.0,
+                                            constraints.maxWidth - width - 2,
+                                          );
+                                  final inset = 2 + 1.5 * flow.abs();
+                                  return Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      left,
+                                      inset,
+                                      constraints.maxWidth - left - width,
+                                      inset,
+                                    ),
+                                    child: GlassSelection(flow: flow),
+                                  );
+                                },
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      Row(
-                        children: List.generate(_tabs.length, (i) {
-                          final tab = _tabs[i];
-                          final isActive = i == _currentIndex;
-                          return _NavItem(
-                            icon: isActive ? tab.activeIcon : tab.icon,
-                            label: tab.label,
-                            isActive: isActive,
-                            onTap: () => _selectTab(i),
-                          );
-                        }),
-                      ),
-                    ],
-                  );
-                },
+                          Row(
+                            children: List.generate(_tabs.length, (i) {
+                              final tab = _tabs[i];
+                              final isActive = i == _currentIndex;
+                              return _NavItem(
+                                icon: isActive ? tab.activeIcon : tab.icon,
+                                label: tab.label,
+                                isActive: isActive,
+                                onTap: () => _selectTab(i),
+                              );
+                            }),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

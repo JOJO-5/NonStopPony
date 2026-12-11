@@ -1,53 +1,19 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
+
+import 'glass_refraction.dart';
 
 /// The selected tab refracts a dedicated decorative surface. The dock labels
 /// and anything else on screen are outside the filter's input.
-class GlassSelection extends StatefulWidget {
+class GlassSelection extends StatelessWidget {
   const GlassSelection({super.key, this.flow = 0});
 
   final double flow;
 
   @override
-  State<GlassSelection> createState() => _GlassSelectionState();
-}
-
-class _GlassSelectionState extends State<GlassSelection> {
-  static Future<ui.FragmentProgram>? _program;
-  ui.FragmentShader? _shader;
-  ui.ImageFilter? _refraction;
-
-  @override
-  void initState() {
-    super.initState();
-    if (ui.ImageFilter.isShaderFilterSupported) _loadShader();
-  }
-
-  Future<void> _loadShader() async {
-    ui.FragmentShader? candidate;
-    try {
-      final program = await (_program ??= ui.FragmentProgram.fromAsset(
-        'shaders/glass_lens.frag',
-      ));
-      if (!mounted) return;
-      candidate = program.fragmentShader();
-      final filter = ui.ImageFilter.shader(candidate);
-      setState(() {
-        _shader = candidate;
-        _refraction = filter;
-      });
-    } catch (_) {
-      candidate?.dispose();
-      // The fallback is an ordinary frost filter, not a shader.
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final contrast = MediaQuery.highContrastOf(context);
     final radius = BorderRadius.circular(20);
-    final glow = widget.flow.abs();
+    final glow = flow.abs();
     return ClipRRect(
       borderRadius: radius,
       child: DecoratedBox(
@@ -57,7 +23,7 @@ class _GlassSelectionState extends State<GlassSelection> {
           gradient: contrast || glow == 0
               ? null
               : RadialGradient(
-                  center: Alignment(0.92 * widget.flow.sign, -0.8),
+                  center: Alignment(0.92 * flow.sign, -0.8),
                   radius: 0.58,
                   colors: [
                     Colors.white.withValues(alpha: 0.82 * glow),
@@ -72,15 +38,9 @@ class _GlassSelectionState extends State<GlassSelection> {
         ),
         child: contrast
             ? const ColoredBox(color: Color(0xFFDCEFF3))
-            : ImageFiltered(
-                imageFilter:
-                    _refraction ??
-                    ui.ImageFilter.blur(
-                      sigmaX: 3,
-                      sigmaY: 3,
-                      tileMode: ui.TileMode.clamp,
-                    ),
-                child: const DecoratedBox(
+            : const GlassRefraction(
+                blurFallback: true,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
@@ -97,11 +57,5 @@ class _GlassSelectionState extends State<GlassSelection> {
               ),
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _shader?.dispose();
-    super.dispose();
   }
 }

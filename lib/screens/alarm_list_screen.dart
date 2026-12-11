@@ -169,7 +169,6 @@ class _AlarmListScreenState extends State<AlarmListScreen>
         WeekType.single;
 
     return Scaffold(
-      backgroundColor: kBrandWarmBg,
       body: SafeArea(
         bottom: false,
         child: Consumer<AlarmProvider>(

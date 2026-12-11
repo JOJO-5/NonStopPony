@@ -26,7 +26,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   static const _orange = kBrandCopper;
   static const _green = kSemanticSuccess;
-  static const _scaffoldBg = kBrandWarmBg;
 
   @override
   void initState() {
@@ -47,7 +46,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _scaffoldBg,
       body: Consumer<ScheduleProvider>(
         builder: (context, provider, _) {
           if (!provider.loaded) {

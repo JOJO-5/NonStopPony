@@ -18,6 +18,8 @@ import 'package:alarm_clock/widgets/alarm_tile.dart';
 import 'package:alarm_clock/widgets/repeat_picker.dart';
 import 'package:alarm_clock/widgets/dial_interface.dart';
 import 'package:alarm_clock/widgets/glass_selection.dart';
+import 'package:alarm_clock/widgets/glass_refraction.dart';
+import 'package:alarm_clock/widgets/ice_background.dart';
 import 'package:alarm_clock/widgets/tasks/math_challenge.dart';
 
 AlarmInfo makeAlarm({int id = 1, int hour = 7, int minute = 30}) =>
@@ -457,6 +459,7 @@ void main() {
     tester,
   ) async {
     await pumpNarrowHome(tester, highContrast: true);
+    expect(find.byType(IceBackground), findsNothing);
     final capsule = find.byType(GlassSelection);
     final initial = tester.getRect(capsule);
     await tester.tap(find.text('计时').hitTestable());
@@ -472,6 +475,38 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the same fixed ice artwork stays behind content across tabs', (
+    tester,
+  ) async {
+    await pumpNarrowHome(
+      tester,
+      size: const Size(390, 844),
+      provider: previewAlarms(),
+    );
+    final background = find.byType(IceBackground);
+    final original = tester.getRect(background);
+    final lens = find.descendant(
+      of: background,
+      matching: find.byType(GlassRefraction),
+    );
+    expect(tester.widget<GlassRefraction>(lens).child, isA<CustomPaint>());
+    expect(
+      find.descendant(of: lens, matching: find.byType(Text)),
+      findsNothing,
+    );
+    expect(find.text('工作日起床').hitTestable(), findsOneWidget);
+    for (final label in ['日程', '计时', '秒表', '设置']) {
+      final nav = find.descendant(
+        of: find.byType(HomeScreen),
+        matching: find.widgetWithText(InkWell, label).hitTestable(),
+      );
+      await tester.tap(nav);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(background), original);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('tab navigation and timing controls remain usable at 200%', (
     tester,
   ) async {
@@ -484,10 +519,7 @@ void main() {
       await tester.tap(tab);
       await tester.pump();
       final capsule = find.byType(GlassSelection);
-      expect(
-        tester.getCenter(capsule).dx,
-        closeTo(tabCenter, 1),
-      );
+      expect(tester.getCenter(capsule).dx, closeTo(tabCenter, 1));
       expect(tester.widget<GlassSelection>(capsule).flow, 0);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
