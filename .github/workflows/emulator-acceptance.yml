@@ -21,8 +21,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 48718506258
-          name: NonStopPony-x86_64-rc-1359b52
+          run-id: 48724085460
+          name: NonStopPony-x86_64-rc-f3b2ed8
           path: apk
       - run: cd apk && sha256sum -c SHA256SUMS
       - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
