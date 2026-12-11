@@ -31,10 +31,10 @@ jobs:
           target: default
           arch: x86_64
           profile: Nexus 5X
-          cores: 4
-          ram-size: 3072M
+          cores: 2
+          ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -no-metrics
-          disable-animations: false
+          disable-animations: true
           script: python3 -u .github/acceptance/${{ matrix.scenario }}.py
       - uses: actions/upload-artifact@v4
         if: always()

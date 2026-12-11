@@ -55,16 +55,23 @@ try:
     else:
         raise AssertionError('Fresh install did not show alarm home with reachable Add action')
     capture('01-alarm-home')
+    adb('settings','put','global','animator_duration_scale','1')
+    adb('settings','put','global','transition_animation_scale','1')
+    # Start recording first so a flaky later screen does not lose the tab preview.
+    rec=subprocess.Popen(['adb','shell','screenrecord','--size','432x768','--time-limit','10','/sdcard/tab-motion.mp4'])
+    time.sleep(1.4)
+    # These five positions are the stable 720px bottom navigation centers.
+    for x in [216,360,504,648,72]:
+        adb('input','tap',str(x),'1141')
+        time.sleep(1.25)
+    rec.wait(timeout=23)
+    run('adb','pull','/sdcard/tab-motion.mp4',str(out/'09-tab-motion.mp4'))
     tap('添加闹钟')
     capture('02-alarm-edit')
     adb('input','keyevent','4')
-    capture('02a-home-after-back')
-    sweep=subprocess.Popen(['adb','shell','screenrecord','--size','540x960','--time-limit','21','/sdcard/tab-motion.mp4'])
     for label,name in [('日程','03-schedule'),('计时','04-timer'),('秒表','05-stopwatch'),('设置','06-settings')]:
         tap(label)
         capture(name)
-    sweep.wait(timeout=35)
-    run('adb','pull','/sdcard/tab-motion.mp4',str(out/'09-tab-motion.mp4'))
     for _ in range(14):
         if find('已可用 · 系统允许精确排程',1) is not None:
             break
