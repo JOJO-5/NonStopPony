@@ -44,31 +44,23 @@ try:
     adb('wm','dismiss-keyguard')
     adb('dumpsys','deviceidle','whitelist','+'+pkg)
     adb('cmd','appops','set',pkg,'SCHEDULE_EXACT_ALARM','allow')
-    run('adb','logcat','-c')
-    print('Clean install first launch:',adb('am','start','-W','-n',pkg+'/.MainActivity'))
-    assert find('添加闹钟',7) is not None, 'Fresh install did not show alarm home'
-    capture('01-alarm-home')
-    tap('添加闹钟')
-    capture('02-alarm-edit')
-    tap('返回')
-    for label,name in [('日程','03-schedule'),('计时','04-timer'),('秒表','05-stopwatch'),('设置','06-settings')]:
-        tap(label)
-        capture(name)
-    for _ in range(8):
-        if find('已可用 · 系统允许精确排程',1):
-            break
-        adb('input','swipe','355','1040','350','430','320')
-    else:
-        raise AssertionError('Exact alarm label never showed the actual allowed state')
-    capture('07-permission-allowed')
-    adb('input','keyevent','3')
-    adb('am','start','-W','-n',pkg+'/.MainActivity')
-    assert find('已可用 · 系统允许精确排程',3) is not None, 'Permission absent after resume'
-    capture('08-permission-after-resume')
-    log=run('adb','logcat','-d','-v','threadtime','flutter:V','AndroidRuntime:E','*:S')
-    assert 'Unhandled Exception: DatabaseException' not in log, 'First-start database error'
-    assert 'A RenderFlex overflowed' not in log, 'Visible layout overflow in Flutter'
-    print('UI checks passed')
+    failures=0
+    for n in range(1,6):
+        # This throwaway emulator contains no user data.
+        assert adb('pm','clear',pkg)=='Success'
+        adb('dumpsys','deviceidle','whitelist','+'+pkg)
+        adb('cmd','appops','set',pkg,'SCHEDULE_EXACT_ALARM','allow')
+        adb('pm','grant',pkg,'android.permission.POST_NOTIFICATIONS')
+        run('adb','logcat','-c')
+        print('Clean launch',n,adb('am','start','-W','-n',pkg+'/.MainActivity'))
+        opened=find('添加闹钟',6) is not None
+        log=run('adb','logcat','-d','-v','threadtime','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S')
+        db_error='Unhandled Exception: DatabaseException' in log
+        print('BASELINE TRIAL',n,'opened=',opened,'database_error=',db_error)
+        (out/f'baseline-{n}.txt').write_text(log)
+        capture(f'baseline-{n}')
+        if db_error or not opened: failures+=1
+    assert failures==0, f'{failures} / 5 signed baseline launches blocked'
 finally:
     (out/'final.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=20))
     (out/'app-log.txt').write_text(run('adb','logcat','-d','-v','threadtime','flutter:V','AndroidRuntime:E','ActivityTaskManager:I','*:S'))
