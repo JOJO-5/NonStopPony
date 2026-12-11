@@ -22,6 +22,8 @@ jobs:
           cache: true
       - name: Use upstream Gradle distribution on runner
         run: sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
+      - name: Resolve the committed dependency versions from pub.dev
+        run: sed -i 's@https://pub.flutter-io.cn@https://pub.dev@g' pubspec.lock
       - name: Prefer the Google-hosted Maven Central mirror on this runner
         run: |
           mkdir -p ~/.gradle/init.d
