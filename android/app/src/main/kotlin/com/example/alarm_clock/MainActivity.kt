@@ -50,8 +50,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private val releaseInstaller by lazy { ReleaseInstaller(this) }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        releaseInstaller.register(flutterEngine.dartExecutor.binaryMessenger)
 
         // Settings channel: open app settings page + check battery optimization
         MethodChannel(
@@ -499,6 +502,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        releaseInstaller.onActivityResult(requestCode, resultCode)
         if (requestCode == RINGTONE_SYSTEM_REQUEST) {
             if (resultCode == RESULT_OK && data != null) {
                 val uri = data.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
