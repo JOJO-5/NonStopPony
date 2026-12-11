@@ -7,16 +7,35 @@ uniform sampler2D uSource;
 out vec4 fragColor;
 
 void main() {
-  vec2 uv = FlutterFragCoord().xy / uSize;
+  vec2 localUv = FlutterFragCoord().xy / uSize;
+  vec2 halfSize = 0.5 * uSize;
+  float shortSide = min(uSize.x, uSize.y);
+  float radius = 0.38 * shortSide;
+
+  // Rounded-rectangle distance and outward normal in pixel space so the rim
+  // follows the capsule across different tab widths.
+  vec2 position = (localUv - 0.5) * uSize;
+  vec2 corner = abs(position) - (halfSize - radius);
+  vec2 outside = max(corner, 0.0);
+  float cornerDistance = length(outside);
+  float inset = max(radius - cornerDistance - min(max(corner.x, corner.y), 0.0), 0.0);
+  vec2 side = corner.x > corner.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec2 normal = (cornerDistance > 0.0 ? outside / cornerDistance : side) * sign(position);
+
+  float rim = 1.0 - smoothstep(0.0, 0.22 * shortSide, inset);
+  vec2 warp = normal * (0.09 * shortSide * rim) / uSize;
+  vec2 halfTexel = 0.5 / uSize;
+  vec2 sampleUv = clamp(localUv - warp, halfTexel, 1.0 - halfTexel);
+  // Flutter 3.38's GLES image-filter input has an inverted texture Y axis.
 #ifdef IMPELLER_TARGET_OPENGLES
-  uv.y = 1.0 - uv.y;
+  sampleUv.y = 1.0 - sampleUv.y;
 #endif
-  vec2 center = uv - vec2(0.5);
-  float rim = smoothstep(0.22, 0.50, max(abs(center.x), abs(center.y)));
-  vec2 offset = center * rim * 0.20;
-  vec2 pixel = 1.0 / uSize;
-  vec2 at = clamp(uv - offset, pixel, 1.0 - pixel);
-  vec4 refracted = texture(uSource, at);
-  float sheen = pow(max(0.0, 1.0 - uv.x * 0.40 - uv.y), 3.0);
-  fragColor = mix(refracted, vec4(1.0), 0.20 * sheen + 0.08 * rim);
+
+  vec4 refracted = texture(uSource, sampleUv);
+  float lighting = dot(normal, vec2(-0.6, -0.8));
+  float lip = 1.0 - smoothstep(0.025 * shortSide, 0.095 * shortSide, inset);
+  float highlight = max(lighting, 0.0) * (0.12 * rim + 0.30 * lip);
+  float shade = max(-lighting, 0.0) * 0.16 * rim;
+  fragColor = mix(mix(refracted, vec4(0.24, 0.45, 0.50, 0.58), shade),
+                 vec4(1.0), highlight);
 }
