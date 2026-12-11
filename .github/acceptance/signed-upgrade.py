@@ -17,13 +17,15 @@ def tap(label, retries=5):
         for n in ET.fromstring(raw).iter('node'):
             if n.get('package')!=pkg:
                 continue
-            if label not in (n.get('text','')+' '+n.get('content-desc','')):
+            if all(label != value for value in (n.get('text',''), *n.get('content-desc','').splitlines())):
                 continue
             x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
             if X>x and Y>y:
                 shell('input','tap',str((x+X)//2),str((y+Y)//2))
-                time.sleep(.8)
+                print('Tapped:',label,flush=True)
+                time.sleep(1)
                 return True
+        print('Looking for',label,[(n.get('text'),n.get('content-desc')) for n in ET.fromstring(raw).iter('node') if n.get('text') or n.get('content-desc')],flush=True)
         time.sleep(1)
     return False
 def logs():
@@ -42,11 +44,16 @@ try:
     shell('settings','put','global','auto_time_zone','0')
     shell('setprop','persist.sys.timezone','UTC')
     print(shell('am','start','-W','-n',pkg+'/.MainActivity'))
+    shell('date','121406552026.00')
+    time.sleep(2)
     assert tap('添加闹钟'), 'Could not open signed stable alarm editor'
-    shell('date','121406562026.00')
-    assert tap('一次性') and tap('每天') and tap('保存')
+    assert tap('一次性 · 响铃一次'), 'Could not open repeat options'
+    assert tap('每天 · 周一至周日'), 'Could not choose daily repeat'
+    if not tap('保存',1):
+        shell('input','swipe','350','960','350','610','600')
+        assert tap('保存'), 'Could not save baseline repeating alarm'
     target=1797231600
-    assert 30 < target-int(shell('date','+%s')) < 240
+    assert 30 < target-int(shell('date','+%s')) < 300
     (out/'alarm-before.txt').write_text(shell('dumpsys','alarm'))
     shell('input','keyevent','3')
     shell('input','keyevent','223')
