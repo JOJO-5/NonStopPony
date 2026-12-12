@@ -11,7 +11,7 @@ import 'services/alarm_notification_service.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Display version shared by settings and the about page.
-const kAppVersion = 'v2.0.8';
+const kAppVersion = 'v2.0.11';
 
 // Core brand colors
 const kBrandCopper = Color(0xFF226D79);
