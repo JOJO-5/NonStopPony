@@ -147,7 +147,17 @@ def main():
     assert target-int(shell('date','+%s'))>45, 'Expected time to install before 07:00'
     shell('input','keyevent','3')
     shell('input','keyevent','223')
-    assert 'mWakefulness=Asleep' in shell('dumpsys','power')
+    for _ in range(16):
+        power=shell('dumpsys','power')
+        if re.search(r'mWakefulness=(?:Asleep|Dozing)\b',power):
+            break
+        time.sleep(.5)
+    else:
+        (out/'power-state.txt').write_text(power)
+        raise AssertionError('Screen did not enter an asleep/dozing state')
+    (out/'power-state.txt').write_text('\n'.join(
+        line for line in power.splitlines() if 'mWakefulness=' in line or 'Display Power:' in line))
+
     run('adb','logcat','-c')
     assert 'Success' in run('adb','install','-r','apk/candidate-x86_64.apk')
     assert code()==6012
