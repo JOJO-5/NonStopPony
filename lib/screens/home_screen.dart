@@ -10,7 +10,6 @@ import 'settings_screen.dart';
 import '../app.dart';
 import '../widgets/glass_selection.dart';
 import '../widgets/home_glass_background.dart';
-import '../widgets/ice_background.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,7 +21,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
-  final _icePulses = ValueNotifier(0);
   double _dockFrom = 0;
   double _dockFlowFrom = 0;
   late final _dockMotion = AnimationController(
@@ -62,14 +60,6 @@ class _HomeScreenState extends State<HomeScreen>
     } else {
       _dockMotion.forward(from: 0);
     }
-    _pulseIce();
-  }
-
-  void _pulseIce() {
-    if (!MediaQuery.disableAnimationsOf(context) &&
-        !MediaQuery.highContrastOf(context)) {
-      _icePulses.value++;
-    }
   }
 
   @override
@@ -82,7 +72,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
-    _icePulses.dispose();
     _dockMotion.dispose();
     super.dispose();
   }
@@ -126,8 +115,10 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final contrast = MediaQuery.highContrastOf(context);
+    final viewport = MediaQuery.sizeOf(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom + kSpace2;
     final bottomDockSurface = BoxDecoration(
-      color: contrast ? kBrandSurface : const Color(0xB4FCFEFF),
+      color: contrast ? kBrandSurface : null,
       borderRadius: BorderRadius.circular(kRadiusXl),
       border: Border.all(
         color: contrast ? kBrandTextSecondary : const Color(0xE6FFFFFF),
@@ -137,16 +128,17 @@ class _HomeScreenState extends State<HomeScreen>
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarContrastEnforced: false,
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (!contrast)
-            _currentIndex == 0
-                ? const HomeGlassBackground()
-                : IceBackground(pulses: _icePulses),
+          if (!contrast) const HomeGlassBackground(),
           Scaffold(
             // The alarm list reserves the dock inset at the end of its scroll.
             extendBody: _currentIndex == 0,
@@ -159,17 +151,7 @@ class _HomeScreenState extends State<HomeScreen>
                   surfaceTintColor: Colors.transparent,
                 ),
               ),
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                excludeFromSemantics: true,
-                onTap:
-                    _currentIndex == 0 ||
-                        contrast ||
-                        MediaQuery.disableAnimationsOf(context)
-                    ? null
-                    : _pulseIce,
-                child: IndexedStack(index: _currentIndex, children: _screens),
-              ),
+              child: IndexedStack(index: _currentIndex, children: _screens),
             ),
             bottomNavigationBar: SafeArea(
               top: false,
@@ -193,6 +175,41 @@ class _HomeScreenState extends State<HomeScreen>
                             Directionality.of(context) == TextDirection.rtl;
                         return Stack(
                           children: [
+                            if (!contrast)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      RepaintBoundary(
+                                        child: AmbientGlassTexture(
+                                          viewport: viewport,
+                                          left: kSpace3,
+                                          bottom: bottomInset,
+                                        ),
+                                      ),
+                                      DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            kRadiusXl,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(0xF5FFFFFF),
+                                          ),
+                                          gradient: const LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [
+                                              Color(0x8CFFFFFF),
+                                              Color(0x16F4FEFF),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             Positioned.fill(
                               child: IgnorePointer(
                                 child: AnimatedBuilder(

@@ -100,8 +100,7 @@ flutter:
   uses-material-design: true
 
   shaders:
-    - shaders/glass_lens.frag
-    - shaders/ice_rim.frag
+    - shaders/ambient_glass.frag
 
   assets:
     - assets/icon.png

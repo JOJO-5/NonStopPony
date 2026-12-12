@@ -1,9 +1,9 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-import 'glass_refraction.dart';
-
-/// The selected tab refracts a dedicated decorative surface. The dock labels
-/// and anything else on screen are outside the filter's input.
+/// The optical lens sits between the shared decorative crop and the labels.
 class GlassSelection extends StatelessWidget {
   const GlassSelection({super.key, this.flow = 0});
 
@@ -12,50 +12,38 @@ class GlassSelection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final contrast = MediaQuery.highContrastOf(context);
-    final radius = BorderRadius.circular(20);
-    final glow = flow.abs();
-    return ClipRRect(
-      borderRadius: radius,
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
+    if (contrast || !ui.ImageFilter.isShaderFilterSupported) {
+      return DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: contrast || glow == 0
-              ? null
-              : RadialGradient(
-                  center: Alignment(0.92 * flow.sign, -0.8),
-                  radius: 0.58,
-                  colors: [
-                    Colors.white.withValues(alpha: 0.82 * glow),
-                    const Color(0xFFECFDFF).withValues(alpha: 0.40 * glow),
-                    const Color(0x00ECFDFF),
-                  ],
-                  stops: const [0, 0.34, 1],
-                ),
+          color: const Color(0xFFDCEFF3),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: contrast ? const Color(0xFF226D79) : const Color(0xD9FFFFFF),
+            color: contrast ? const Color(0xFF226D79) : const Color(0xF2FFFFFF),
           ),
         ),
-        child: contrast
-            ? const ColoredBox(color: Color(0xFFDCEFF3))
-            : const GlassRefraction(
-                blurFallback: true,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xB4FFFFFF),
-                        Color(0x80CAEAF2),
-                        Color(0x6436A8B8),
-                      ],
-                      stops: [0, 0.45, 1],
-                    ),
-                  ),
-                ),
-              ),
+      );
+    }
+
+    final travel = flow.abs();
+    return GlassContainer(
+      quality: GlassQuality.premium,
+      useOwnLayer: true,
+      shape: const LiquidRoundedSuperellipse(borderRadius: 20),
+      settings: LiquidGlassSettings(
+        bodyMode: GlassBodyMode.clear,
+        glassColor: const Color(
+          0xFFDCF9FC,
+        ).withValues(alpha: 0.58 - travel * 0.27),
+        thickness: 16 + travel * 6,
+        blur: 0,
+        lightAngle: 2.35 + flow * 0.5,
+        lightIntensity: 0.78 + travel * 0.16,
+        refractiveIndex: 1.23,
+        chromaticAberration: 0.01,
+        edgeAbsorption: 0.12,
+        shadowElevation: 0.4,
       ),
+      child: const SizedBox.expand(),
     );
   }
 }

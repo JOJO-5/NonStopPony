@@ -12,19 +12,18 @@ void main() {
     ),
   );
 
-  testWidgets('ordinary glass filters only its clipped decoration', (
+  testWidgets('the software lens is readable without shader or blur', (
     tester,
   ) async {
     await tester.pumpWidget(fixture(highContrast: false));
-    final clip = find.byType(ClipRRect);
-    final filter = find.descendant(
-      of: clip,
-      matching: find.byType(ImageFiltered),
+    final surface = find.descendant(
+      of: find.byType(GlassSelection),
+      matching: find.byType(DecoratedBox),
     );
-    expect(filter, findsOneWidget);
-    final source = tester.widget<ImageFiltered>(filter).child! as DecoratedBox;
-    expect((source.decoration as BoxDecoration).gradient, isNotNull);
-    expect(source.child, isNull);
+    final decoration =
+        tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
+    expect(decoration.color?.a, 1);
+    expect(find.byType(ImageFiltered), findsNothing);
     expect(find.byType(BackdropFilter), findsNothing);
     expect(tester.takeException(), isNull);
   });

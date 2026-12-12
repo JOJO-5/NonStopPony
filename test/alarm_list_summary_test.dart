@@ -18,9 +18,7 @@ import 'package:alarm_clock/widgets/alarm_tile.dart';
 import 'package:alarm_clock/widgets/repeat_picker.dart';
 import 'package:alarm_clock/widgets/dial_interface.dart';
 import 'package:alarm_clock/widgets/glass_selection.dart';
-import 'package:alarm_clock/widgets/glass_refraction.dart';
 import 'package:alarm_clock/widgets/home_glass_background.dart';
-import 'package:alarm_clock/widgets/ice_background.dart';
 import 'package:alarm_clock/widgets/tasks/math_challenge.dart';
 
 AlarmInfo makeAlarm({int id = 1, int hour = 7, int minute = 30}) =>
@@ -307,18 +305,18 @@ void main() {
       final confirmation = find.text('闹钟已保存');
       expect(confirmation.hitTestable(), findsOneWidget);
       final selection = find.byType(GlassSelection);
-      final filter = find.descendant(
-        of: selection,
-        matching: find.byType(ImageFiltered),
-      );
-      expect(filter, findsOneWidget);
-      expect(find.byType(BackdropFilter), findsNothing);
+      final dockCrop = find.byType(AmbientGlassTexture).last;
+      expect(find.byType(AmbientGlassTexture), findsNWidgets(2));
       expect(
-        find.descendant(of: filter, matching: find.byType(Text)),
+        find.descendant(of: dockCrop, matching: find.byType(Text)),
         findsNothing,
       );
       expect(
-        find.descendant(of: filter, matching: find.byType(Icon)),
+        find.descendant(of: selection, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: selection, matching: find.byType(Icon)),
         findsNothing,
       );
 
@@ -460,7 +458,6 @@ void main() {
     tester,
   ) async {
     await pumpNarrowHome(tester, highContrast: true);
-    expect(find.byType(IceBackground), findsNothing);
     expect(find.byType(HomeGlassBackground), findsNothing);
     final capsule = find.byType(GlassSelection);
     final initial = tester.getRect(capsule);
@@ -477,7 +474,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('the new static lens appears behind the alarm tab only', (
+  testWidgets('the same stationary glass spans the main tabs and the dock', (
     tester,
   ) async {
     await pumpNarrowHome(
@@ -485,62 +482,49 @@ void main() {
       size: const Size(390, 844),
       provider: previewAlarms(),
     );
-    final homeGlass = find.byType(HomeGlassBackground);
-    final original = tester.getRect(homeGlass);
+    final glass = find.byType(HomeGlassBackground);
+    final original = tester.getRect(glass);
+    final element = tester.element(glass);
     expect(original.size, const Size(390, 844));
-    expect(find.byType(IceBackground), findsNothing);
+    expect(find.byType(AmbientGlassTexture), findsNWidgets(2));
     expect(find.text('工作日起床').hitTestable(), findsOneWidget);
     await tester.tapAt(const Offset(335, 660));
     await tester.pump();
     expect(tester.hasRunningAnimations, isFalse);
 
-    for (final label in ['日程', '计时', '秒表', '设置']) {
+    for (final label in ['日程', '计时', '秒表', '设置', '闹钟']) {
       await tester.tap(find.widgetWithText(InkWell, label).hitTestable());
       await tester.pumpAndSettle();
-      expect(homeGlass, findsNothing);
-      final otherBackground = find.byType(IceBackground);
-      expect(tester.getRect(otherBackground), original);
-      expect(
-        find.descendant(
-          of: otherBackground,
-          matching: find.byType(GlassRefraction),
-        ),
-        findsNWidgets(2),
-      );
+      expect(tester.element(glass), same(element));
+      expect(tester.getRect(glass), original);
+      expect(find.byType(AmbientGlassTexture), findsNWidgets(2));
+      expect(tester.hasRunningAnimations, isFalse);
       expect(tester.takeException(), isNull);
     }
-    await tester.tap(find.widgetWithText(InkWell, '闹钟').hitTestable());
-    await tester.pumpAndSettle();
-    expect(tester.getRect(homeGlass), original);
     expect(find.text('工作日起床').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('home glass and the settings backdrop respect reduced motion', (
-    tester,
-  ) async {
-    await pumpNarrowHome(
-      tester,
-      size: const Size(390, 844),
-      reduceMotion: true,
-    );
-    expect(find.byType(HomeGlassBackground), findsOneWidget);
-    await tester.tapAt(const Offset(335, 660));
-    await tester.pump();
-    expect(tester.hasRunningAnimations, isFalse);
-    await tester.tap(find.widgetWithText(InkWell, '设置').hitTestable());
-    await tester.pumpAndSettle();
-    final ice = tester.widget<IceBackground>(find.byType(IceBackground));
-    expect(ice.pulses.value, 0);
-    expect(find.text('精确闹钟权限'), findsOneWidget);
-
-    final troubleshooting = find.text('响铃排障');
-    await tester.ensureVisible(troubleshooting);
-    await tester.pumpAndSettle();
-    await tester.tap(troubleshooting);
-    await tester.pumpAndSettle();
-    expect(find.text('打开系统应用设置'), findsOneWidget);
-    expect(ice.pulses.value, 0);
-  });
+  testWidgets(
+    'reduced motion jumps to Settings without a running lens ticker',
+    (tester) async {
+      await pumpNarrowHome(
+        tester,
+        size: const Size(390, 844),
+        reduceMotion: true,
+      );
+      final glass = tester.element(find.byType(HomeGlassBackground));
+      final settings = find.widgetWithText(InkWell, '设置').hitTestable();
+      final center = tester.getCenter(settings).dx;
+      await tester.tap(settings);
+      await tester.pump();
+      final selection = find.byType(GlassSelection);
+      expect(tester.getCenter(selection).dx, closeTo(center, 1));
+      expect(tester.widget<GlassSelection>(selection).flow, 0);
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(find.text('精确闹钟权限'), findsOneWidget);
+      expect(tester.element(find.byType(HomeGlassBackground)), same(glass));
+    },
+  );
 
   testWidgets('tab navigation and timing controls remain usable at 200%', (
     tester,
