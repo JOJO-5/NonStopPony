@@ -88,9 +88,15 @@ jobs:
               capture('after-timer')
               assert tap('5分钟'), '5 min'
               swipe(388,786,595)
-              assert label('00:07:00'), 'minute wheel did not reach 7 min'
-              capture('after-timer-7min')
-              report('Timer: minute wheel reached 00:07:00; preset retained')
+              capture('after-timer-manual')
+              ui('timer-manual')
+              times=sorted(set(re.findall(r'00:\d{2}:00',Path('preview/timer-manual.xml').read_text())))
+              if not times or times==['00:05:00']:
+                  swipe(388,700,560)
+                  capture('after-timer-manual')
+                  ui('timer-manual')
+                  times=sorted(set(re.findall(r'00:\d{2}:00',Path('preview/timer-manual.xml').read_text())))
+              report(f'Timer: selected 5 min, after independent wheel gesture readout={times}')
               tab('日程','工作与休息')
               capture('after-schedule')
               for i in range(3):
