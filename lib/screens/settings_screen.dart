@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +12,7 @@ import '../utils/date_utils.dart';
 import '../screens/ringtone_picker_screen.dart';
 import '../screens/about_screen.dart';
 import '../widgets/exact_alarm_permission_tile.dart';
+import '../widgets/release_update_panel.dart';
 import '../app.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -93,6 +94,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: kSpace3),
                 _buildOtherSection(context),
                 const SizedBox(height: kSpace3),
+                if (!kIsWeb &&
+                    defaultTargetPlatform == TargetPlatform.android) ...[
+                  const _Card(title: '应用更新', child: ReleaseUpdatePanel()),
+                  const SizedBox(height: kSpace3),
+                ],
                 _buildAboutSection(context),
               ],
             ),
