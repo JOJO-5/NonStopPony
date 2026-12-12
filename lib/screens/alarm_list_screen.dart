@@ -405,8 +405,8 @@ class _AlarmSectionLabel extends StatelessWidget {
       header: true,
       child: Text(
         label,
-        style: const TextStyle(
-          color: kBrandTextSecondary,
+        style: TextStyle(
+          color: waterCaptionColor(context),
           fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
@@ -531,9 +531,9 @@ class _NextAlarmSummary extends StatelessWidget {
         const SizedBox(height: kSpace1),
         Text(
           countdown,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: kBrandTextSecondary,
+            color: waterCaptionColor(context),
             fontWeight: FontWeight.w600,
           ),
         ),

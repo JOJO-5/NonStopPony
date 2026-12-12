@@ -17,6 +17,7 @@ import 'package:alarm_clock/screens/home_screen.dart';
 import 'package:alarm_clock/widgets/alarm_tile.dart';
 import 'package:alarm_clock/widgets/repeat_picker.dart';
 import 'package:alarm_clock/widgets/dial_interface.dart';
+import 'package:alarm_clock/widgets/content_surface.dart';
 import 'package:alarm_clock/widgets/glass_selection.dart';
 import 'package:alarm_clock/widgets/home_glass_background.dart';
 import 'package:alarm_clock/widgets/tasks/math_challenge.dart';
@@ -217,6 +218,32 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'Android readouts stay outside the overscroll filter',
+    (tester) async {
+      await pumpNarrowHome(tester);
+      for (final label in ['闹钟', '计时', '秒表']) {
+        await tester.tap(find.text(label).hitTestable());
+        await tester.pumpAndSettle();
+        final panel = find.byType(GlassPanel);
+        expect(panel, findsOneWidget);
+        final drag = await tester.startGesture(tester.getCenter(panel));
+        await drag.moveBy(const Offset(0, 90));
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(
+          find.ancestor(
+            of: panel,
+            matching: find.byType(StretchingOverscrollIndicator),
+          ),
+          findsNothing,
+        );
+        await drag.up();
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets('timer start is fully above the dock at maximum scroll at 200%', (
     tester,

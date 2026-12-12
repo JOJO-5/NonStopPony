@@ -39,7 +39,7 @@ class DialHeading extends StatelessWidget {
         if (detail != null)
           Text(
             detail!,
-            style: const TextStyle(fontSize: 13, color: kBrandTextSecondary),
+            style: TextStyle(fontSize: 13, color: waterCaptionColor(context)),
           ),
       ],
     );

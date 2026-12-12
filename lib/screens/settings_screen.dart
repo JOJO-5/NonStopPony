@@ -65,6 +65,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final motion = context.watch<WaterMotion?>();
+    final paused =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.highContrastOf(context);
     return Scaffold(
       body: SafeArea(
         child: Consumer<ScheduleProvider>(
@@ -100,18 +103,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: kSpace4),
-                  if (WaterMotion.supported && motion != null) ...[
+                  if (motion != null) ...[
                     _Card(
                       title: '外观',
-                      child: _SwitchTile(
-                        label: '重力水纹',
-                        subtitle:
-                            MediaQuery.disableAnimationsOf(context) ||
-                                MediaQuery.highContrastOf(context)
-                            ? '已按系统辅助功能设置暂停'
-                            : '倾斜手机，背景水纹随之轻摆',
-                        value: motion.enabled,
-                        onChanged: motion.setEnabled,
+                      child: Column(
+                        children: [
+                          if (WaterMotion.supported) ...[
+                            _SwitchTile(
+                              label: '重力水纹',
+                              subtitle: paused
+                                  ? '已按系统辅助功能设置暂停'
+                                  : '倾斜手机时，水纹随之起伏',
+                              value: motion.enabled,
+                              onChanged: motion.setEnabled,
+                            ),
+                            const _Divider(),
+                          ],
+                          _SwitchTile(
+                            label: '流水动效',
+                            subtitle: paused ? '已按系统辅助功能设置暂停' : '手机静止时，水纹也缓缓流动',
+                            value: motion.flow,
+                            onChanged: motion.setFlow,
+                          ),
+                          const _Divider(),
+                          _SwitchTile(
+                            label: '随时间变色',
+                            subtitle: MediaQuery.highContrastOf(context)
+                                ? '高对比度模式下暂停'
+                                : motion.followTime
+                                ? '按本地时间渐变晨光、冰蓝、晚霞和月光'
+                                : '固定使用冰蓝色',
+                            value: motion.followTime,
+                            onChanged: motion.setFollowTime,
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: kSpace4),

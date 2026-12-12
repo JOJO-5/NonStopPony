@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../providers/water_motion.dart';
 import '../app.dart';
+import 'content_surface.dart';
+import 'flowing_water.dart';
 
 /// Standalone routes need their own backdrop above the previous route.
 class WaterScaffold extends StatelessWidget {
@@ -23,7 +25,7 @@ class WaterScaffold extends StatelessWidget {
         Scaffold(
           backgroundColor: contrast ? kBrandWarmBg : Colors.transparent,
           appBar: appBar,
-          body: body,
+          body: GlassScrollRegion(child: body),
         ),
       ],
     );
@@ -98,7 +100,7 @@ class AmbientGlassTexture extends StatelessWidget {
     return LayoutBuilder(
       builder: (_, constraints) {
         final world = viewport ?? constraints.biggest;
-        // Both crops use the same oversized image and the same translation.
+        // The dock and page sample the same oversized wave field.
         const inset = 26.0;
         return Stack(
           fit: StackFit.expand,
@@ -110,17 +112,7 @@ class AmbientGlassTexture extends StatelessWidget {
               bottom: -bottom - inset,
               width: world.width + 2 * inset,
               height: world.height + 2 * inset,
-              child: ValueListenableBuilder<Offset>(
-                valueListenable: motion.offset,
-                builder: (_, shift, image) =>
-                    Transform.translate(offset: shift, child: image),
-                child: Image.asset(
-                  'assets/water_light.png',
-                  fit: BoxFit.cover,
-                  excludeFromSemantics: true,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-              ),
+              child: FlowingWater(motion: motion),
             ),
           ],
         );

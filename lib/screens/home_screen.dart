@@ -9,6 +9,7 @@ import 'stopwatch_screen.dart';
 import 'settings_screen.dart';
 import '../app.dart';
 import '../widgets/glass_selection.dart';
+import '../widgets/content_surface.dart';
 import '../widgets/home_glass_background.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -105,10 +106,10 @@ class _HomeScreenState extends State<HomeScreen>
   ];
 
   static const _screens = <Widget>[
-    AlarmListScreen(),
+    GlassScrollRegion(child: AlarmListScreen()),
     ScheduleScreen(),
-    TimerScreen(),
-    StopwatchScreen(),
+    GlassScrollRegion(child: TimerScreen()),
+    GlassScrollRegion(child: StopwatchScreen()),
     SettingsScreen(),
   ];
 
@@ -196,12 +197,20 @@ class _HomeScreenState extends State<HomeScreen>
                                           border: Border.all(
                                             color: const Color(0xF5FFFFFF),
                                           ),
-                                          gradient: const LinearGradient(
+                                          gradient: LinearGradient(
                                             begin: Alignment.topCenter,
                                             end: Alignment.bottomCenter,
                                             colors: [
-                                              Color(0x99FFFFFF),
-                                              Color(0x55F4FEFF),
+                                              Color.lerp(
+                                                const Color(0x99FFFFFF),
+                                                const Color(0xCDFFFFFF),
+                                                moonlightOf(context),
+                                              )!,
+                                              Color.lerp(
+                                                const Color(0x55F4FEFF),
+                                                const Color(0xB5F4FEFF),
+                                                moonlightOf(context),
+                                              )!,
                                             ],
                                           ),
                                         ),
