@@ -15,7 +15,7 @@ class GlassSelection extends StatelessWidget {
     if (contrast || !ui.ImageFilter.isShaderFilterSupported) {
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(0xFFDCEFF3),
+          color: const Color(0xFFC6EEE7),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: contrast ? const Color(0xFF226D79) : const Color(0xF2FFFFFF),
@@ -32,7 +32,7 @@ class GlassSelection extends StatelessWidget {
       settings: LiquidGlassSettings(
         bodyMode: GlassBodyMode.clear,
         glassColor: const Color(
-          0xFFDCF9FC,
+          0xFF9DE4DA,
         ).withValues(alpha: 0.58 - travel * 0.27),
         thickness: 16 + travel * 6,
         blur: 0,

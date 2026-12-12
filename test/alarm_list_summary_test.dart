@@ -287,6 +287,48 @@ void main() {
     ]
     ..resolve = (_) async => upcoming(7, 0);
 
+  testWidgets(
+    'large text separates the countdown and keeps the toggle below the time',
+    (tester) async {
+      final alarms = previewAlarms()
+        ..resolve = (_) async => DateTime.now().add(const Duration(hours: 2));
+      await pumpNarrowHome(
+        tester,
+        textScale: 2,
+        reduceMotion: true,
+        provider: alarms,
+      );
+      final countdown = find.textContaining('还有');
+      expect(countdown, findsOneWidget);
+      expect(tester.widget<Text>(countdown).data, startsWith('还有'));
+      final toggle = find
+          .descendant(
+            of: find.byType(AlarmListScreen),
+            matching: find.byType(Switch),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('工作日起床'),
+        100,
+        scrollable: find.descendant(
+          of: find.byType(AlarmListScreen),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(toggle).dy,
+        greaterThan(tester.getBottomLeft(find.text('工作日起床')).dy),
+      );
+      expect(toggle.hitTestable(), findsOneWidget);
+      await tester.tap(toggle);
+      expect(alarms.toggledId, 1);
+      expect(find.byType(AddEditAlarmScreen), findsNothing);
+    },
+  );
+
   testWidgets('390 × 844 dp shows the next ring, both alarms and add', (
     tester,
   ) async {

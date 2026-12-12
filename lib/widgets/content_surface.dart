@@ -24,14 +24,26 @@ BoxDecoration contentSurfaceDecoration(
         ? const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xE6F7FFFF), Color(0xC9EEF9FC), Color(0xC2E0F3EF)],
-            stops: [0, 0.17, 1],
+            colors: [Color(0xF5FFFFFF), Color(0xBFFFFFFF), Color(0x92F4FBFF)],
+            stops: [0, 0.32, 1],
           )
         : null,
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(
-      color: frosted ? const Color(0xA8F5FFFF) : fallbackBorder,
+      color: frosted ? const Color(0xEDFFFFFF) : fallbackBorder,
       width: borderWidth,
     ),
+    boxShadow: frosted
+        ? const [
+            BoxShadow(
+              color: Color(0x10205066),
+              blurRadius: 14,
+              offset: Offset(0, 4),
+            ),
+          ]
+        : null,
   );
 }
+
+/// Shared mint tint for the alarm and timer selection bands.
+const kWheelMint = Color(0xFF9DE4DA);

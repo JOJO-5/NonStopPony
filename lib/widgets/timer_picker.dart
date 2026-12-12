@@ -91,7 +91,7 @@ class _TimerPickerState extends State<TimerPicker> {
             height: bandHeight,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xD6CCEEE9),
+                color: kWheelMint.withValues(alpha: contrast ? 0.20 : 0.36),
                 borderRadius: BorderRadius.circular(kRadiusSm),
                 border: Border.all(
                   color: contrast ? kBrandCopperDeep : const Color(0x6691C3BE),
@@ -201,7 +201,7 @@ class _Wheel extends StatelessWidget {
               label(index),
               style: TextStyle(
                 fontSize: 22,
-                fontWeight: FontWeight.w400,
+                fontWeight: FontWeight.w500,
                 color: kBrandTextPrimary,
                 fontFamily: 'monospace',
                 letterSpacing: -0.5,

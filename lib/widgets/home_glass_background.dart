@@ -10,51 +10,46 @@ class HomeGlassBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: RepaintBoundary(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final height = constraints.maxHeight;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              const AmbientGlassTexture(),
-              if (ui.ImageFilter.isShaderFilterSupported)
-                Positioned(
-                  left: -width * 0.37,
-                  right: -width * 0.12,
-                  top: -height * 0.24,
-                  bottom: -height * 0.34,
-                  child: const GlassContainer(
-                    quality: GlassQuality.standard,
-                    useOwnLayer: true,
-                    shape: LiquidOval(),
-                    settings: LiquidGlassSettings(
-                      bodyMode: GlassBodyMode.clear,
-                      glassColor: Color(0x00FFFFFF),
-                      thickness: 22,
-                      blur: 0,
-                      saturation: 1,
-                      refractiveIndex: 1.15,
-                      chromaticAberration: 0,
-                      shadowElevation: 0,
-                      lightIntensity: 0.31,
-                      edgeAbsorption: 0.06,
-                    ),
-                    child: SizedBox.expand(),
-                  ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const AmbientGlassTexture(),
+          // Place the rim outside the viewport. Only the refracted shoulder
+          // reaches the screen, leaving the centre clear behind the text.
+          if (ui.ImageFilter.isShaderFilterSupported)
+            const Positioned.fill(
+              left: -8,
+              right: -8,
+              top: -8,
+              bottom: -8,
+              child: GlassContainer(
+                quality: GlassQuality.premium,
+                useOwnLayer: true,
+                shape: LiquidRoundedSuperellipse(borderRadius: 24),
+                settings: LiquidGlassSettings(
+                  bodyMode: GlassBodyMode.clear,
+                  glassColor: Color(0x00FFFFFF),
+                  thickness: 24,
+                  blur: 0,
+                  saturation: 1,
+                  refractiveIndex: 1.19,
+                  chromaticAberration: 0,
+                  shadowElevation: 0,
+                  lightIntensity: 0.16,
+                  edgeAbsorption: 0.04,
                 ),
-            ],
-          );
-        },
+                child: SizedBox.expand(),
+              ),
+            ),
+        ],
       ),
     ),
   );
 }
 
-/// Draws the same opaque decorative texture for the page or a cropped region.
-/// The dock paints its crop before any glass, so a live backdrop read never
-/// samples the page's text, notifications, or the dock's own labels.
-class AmbientGlassTexture extends StatefulWidget {
+/// Paint an opaque, viewport-aligned crop behind the dock so the lens never
+/// samples scrolling text, the confirmation snackbar or its own labels.
+class AmbientGlassTexture extends StatelessWidget {
   const AmbientGlassTexture({
     super.key,
     this.viewport,
@@ -67,83 +62,58 @@ class AmbientGlassTexture extends StatefulWidget {
   final double bottom;
 
   @override
-  State<AmbientGlassTexture> createState() => _AmbientGlassTextureState();
-}
-
-class _AmbientGlassTextureState extends State<AmbientGlassTexture> {
-  static final _program = ui.FragmentProgram.fromAsset(
-    'shaders/ambient_glass.frag',
-  );
-  ui.FragmentShader? _shader;
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<ui.FragmentProgram>(
-    future: ui.ImageFilter.isShaderFilterSupported ? _program : null,
-    builder: (context, snapshot) {
-      final program = snapshot.data;
-      if (program != null) _shader ??= program.fragmentShader();
-      return CustomPaint(
-        painter: _AmbientGlassPainter(
-          shader: _shader,
-          viewport: widget.viewport,
-          left: widget.left,
-          bottom: widget.bottom,
-        ),
-      );
-    },
-  );
-
-  @override
-  void dispose() {
-    _shader?.dispose();
-    super.dispose();
-  }
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _AmbientGlassPainter(viewport, left, bottom));
 }
 
 class _AmbientGlassPainter extends CustomPainter {
-  const _AmbientGlassPainter({
-    required this.shader,
-    required this.viewport,
-    required this.left,
-    required this.bottom,
-  });
+  const _AmbientGlassPainter(this.viewport, this.left, this.bottom);
 
-  final ui.FragmentShader? shader;
   final Size? viewport;
   final double left;
   final double bottom;
+
+  // Broad sources outside the viewport leave a calm, neutral reading area.
+  static const _light = [
+    LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0xFFF9FCFF), Color(0xFFEDF5F8), Color(0xFFE1EFF4)],
+      stops: [0, .52, 1],
+    ),
+    RadialGradient(
+      center: Alignment(1.12, -.86),
+      radius: 1.05,
+      colors: [Color(0xADBDDFF7), Color(0x00BDDFF7)],
+    ),
+    RadialGradient(
+      center: Alignment(-1.16, .52),
+      radius: 1.18,
+      colors: [Color(0xB5AFE7D9), Color(0x00AFE7D9)],
+    ),
+    RadialGradient(
+      center: Alignment(1.08, 1.08),
+      radius: .94,
+      colors: [Color(0x80BCCFF1), Color(0x00BCCFF1)],
+    ),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final world = viewport ?? size;
     final origin = Offset(left, world.height - bottom - size.height);
-    final shader = this.shader;
-    final Paint paint;
-    if (shader != null) {
-      shader
-        ..setFloat(0, world.width)
-        ..setFloat(1, world.height)
-        ..setFloat(2, origin.dx)
-        ..setFloat(3, origin.dy);
-      paint = Paint()..shader = shader;
-    } else {
-      final bounds = -origin & world;
-      paint = Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFBFEFF), Color(0xFFF1F8FC), Color(0xFFD7EFED)],
-          stops: [0, 0.47, 1],
-        ).createShader(bounds);
+    final bounds = -origin & world;
+    final paint = Paint();
+    for (final light in _light) {
+      canvas.drawRect(
+        Offset.zero & size,
+        paint..shader = light.createShader(bounds),
+      );
     }
-    canvas.drawRect(Offset.zero & size, paint);
   }
 
   @override
   bool shouldRepaint(_AmbientGlassPainter old) =>
-      shader != old.shader ||
-      viewport != old.viewport ||
-      left != old.left ||
-      bottom != old.bottom;
+      viewport != old.viewport || left != old.left || bottom != old.bottom;
 }

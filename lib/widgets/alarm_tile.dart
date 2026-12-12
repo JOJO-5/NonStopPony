@@ -51,42 +51,68 @@ class AlarmTile extends StatelessWidget {
                 kSpace3,
                 kSpace3,
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _TimeDisplay(alarm: alarm),
-                        const SizedBox(height: kSpace1),
-                        _MetaRow(alarm: alarm),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: kSpace2),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: kBrandTextMuted,
-                  ),
-                  const SizedBox(width: kSpace2),
-                  Semantics(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final stacked =
+                      MediaQuery.textScalerOf(context).scale(32) * 4.2 + 100 >
+                      constraints.maxWidth;
+                  final details = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _TimeDisplay(alarm: alarm),
+                      const SizedBox(height: kSpace1),
+                      _MetaRow(alarm: alarm),
+                    ],
+                  );
+                  final toggle = Semantics(
                     label: '闹钟启用状态',
-                    child: Column(
+                    child: Flex(
+                      direction: stacked ? Axis.horizontal : Axis.vertical,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Switch(value: isActive, onChanged: (_) => onToggle()),
+                        if (stacked) const SizedBox(width: kSpace2),
                         Text(
                           isActive ? '已开启' : '已停用',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: kBrandTextSecondary,
+                            fontWeight: FontWeight.w600,
+                            color: isActive
+                                ? kBrandCopperDeep
+                                : kBrandTextSecondary,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                  );
+                  const edit = Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: kBrandTextMuted,
+                  );
+                  if (stacked) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        details,
+                        const SizedBox(height: kSpace2),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [toggle, edit],
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: details),
+                      const SizedBox(width: kSpace2),
+                      edit,
+                      const SizedBox(width: kSpace2),
+                      toggle,
+                    ],
+                  );
+                },
               ),
             ),
           ),

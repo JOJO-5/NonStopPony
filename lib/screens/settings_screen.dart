@@ -709,7 +709,7 @@ class _SettingsTitle extends StatelessWidget {
     child: Text(
       title,
       style: const TextStyle(
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: FontWeight.w700,
         color: kBrandTextPrimary,
       ),
@@ -726,7 +726,17 @@ class _SettingsSection extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(title, style: Theme.of(context).textTheme.labelLarge),
+      Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: kBrandCopperDeep,
+          ),
+        ),
+      ),
       const SizedBox(height: kSpace2),
       child,
     ],
@@ -995,15 +1005,16 @@ class _PermissionButton extends StatelessWidget {
                 Text(
                   label,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: kBrandTextPrimary,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   desc,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w400,
                     color: kBrandTextSecondary,
                   ),

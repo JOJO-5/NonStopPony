@@ -409,38 +409,37 @@ class _NextAlarmSummary extends StatelessWidget {
         gradient: highContrast
             ? null
             : const LinearGradient(
-                colors: [Color(0xFFDBF2EF), Color(0xFFE8F0FB)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFAFFFFFF),
+                  Color(0xC7DBF7EF),
+                  Color(0xABD7ECFF),
+                ],
+                stops: [0, .56, 1],
               ),
+        boxShadow: highContrast ? null : kShadowSoft,
         borderRadius: BorderRadius.circular(kRadiusLg),
         border: Border.all(
-          color: highContrast ? kBrandTextSecondary : kBrandOutlineVariant,
+          color: highContrast ? kBrandTextSecondary : Colors.white,
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(kSpace4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: const Text(
-                '下一次响铃',
-                style: TextStyle(
-                  color: kBrandCopperDeep,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(height: kSpace1),
-            _content(),
-          ],
-        ),
-      ),
+      child: Padding(padding: const EdgeInsets.all(kSpace4), child: _content()),
     );
   }
 
   Widget _content() {
+    final heading = Semantics(
+      header: true,
+      child: const Text(
+        '下一次响铃',
+        style: TextStyle(
+          color: kBrandCopperDeep,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
     final status = switch ((empty, loading, error, alarm)) {
       (true, _, _, _) => '还没有闹钟',
       (_, true, _, _) => '正在查找下一次响铃',
@@ -449,13 +448,20 @@ class _NextAlarmSummary extends StatelessWidget {
       _ => null,
     };
     if (status != null) {
-      return Text(
-        status,
-        style: const TextStyle(
-          color: kBrandTextPrimary,
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          heading,
+          const SizedBox(height: kSpace1),
+          Text(
+            status,
+            style: const TextStyle(
+              color: kBrandTextPrimary,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       );
     }
     final trigger = alarm!.trigger;
@@ -479,21 +485,40 @@ class _NextAlarmSummary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: kSpace2,
+            children: [
+              heading,
+              Text(
+                dayLabel,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: kBrandCopperDeep,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: kSpace1),
         Text(
           time,
           style: const TextStyle(
             color: kBrandTextPrimary,
             fontSize: 52,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             fontFeatures: [FontFeature.tabularFigures()],
             height: 1.1,
           ),
         ),
         const SizedBox(height: kSpace1),
         Text(
-          '$dayLabel · $countdown',
+          countdown,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             color: kBrandTextSecondary,
             fontWeight: FontWeight.w600,
           ),

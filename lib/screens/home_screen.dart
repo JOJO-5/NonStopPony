@@ -94,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen>
     ),
     _TabEntry(
       label: '\u79d2\u8868',
-      icon: Icons.timer_off_outlined,
+      icon: Icons.watch_later_outlined,
       activeIcon: Icons.watch_later_rounded,
     ),
     _TabEntry(
@@ -311,7 +311,7 @@ class _NavItem extends StatelessWidget {
               children: [
                 Icon(
                   icon,
-                  size: 20,
+                  size: 22,
                   color: isActive ? kBrandCopperDeep : kBrandTextSecondary,
                 ),
                 const SizedBox(height: 2),
@@ -319,9 +319,9 @@ class _NavItem extends StatelessWidget {
                   label,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: isActive ? kBrandCopperDeep : kBrandTextPrimary,
-                    fontSize: 11,
-                    fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
+                    color: isActive ? kBrandCopperDeep : kBrandTextSecondary,
+                    fontSize: 12,
+                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
               ],

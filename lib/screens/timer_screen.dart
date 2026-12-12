@@ -86,7 +86,11 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
                 '设定时长',
                 style: TextStyle(color: kDialMark, fontWeight: FontWeight.w700),
               ),
-              DialReadout('$hours:$minutes:$seconds', size: 34),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: DialReadout('$hours:$minutes:$seconds', size: 34),
+              ),
               const SizedBox(height: kSpace3),
               const Text('小时 / 分钟 / 秒', style: TextStyle(color: kDialLight)),
             ],
@@ -102,7 +106,17 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
           },
         ),
         const SizedBox(height: kSpace4),
-        const DialHeading('常用时长'),
+        Semantics(
+          header: true,
+          child: const Text(
+            '常用时长',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: kBrandTextPrimary,
+            ),
+          ),
+        ),
         const SizedBox(height: kSpace2),
         TimerPresets(
           currentDuration: _pickedDuration,
@@ -138,7 +152,11 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
               fontWeight: FontWeight.w700,
             ),
           ),
-          DialReadout(time, size: 42),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: DialReadout(time, size: 42),
+          ),
           const SizedBox(height: kSpace3),
           LinearProgressIndicator(
             value: progress,

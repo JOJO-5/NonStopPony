@@ -110,6 +110,9 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         foregroundColor: kBrandTextPrimary,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kRadiusSm),
+        ),
         padding: const EdgeInsets.all(kSpace2),
         minimumSize: const Size(48, 48),
         side: needsAction
@@ -136,7 +139,7 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
                     const Text(
                       '精确闹钟权限',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -151,11 +154,14 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
                       ),
                   ],
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  description,
+                  MediaQuery.textScalerOf(context).scale(13) > 19
+                      ? description.replaceFirst(' · ', '\n')
+                      : description,
                   style: TextStyle(
                     color: needsAction ? kBrandCopperDeep : kBrandTextSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w400,
                   ),
                 ),

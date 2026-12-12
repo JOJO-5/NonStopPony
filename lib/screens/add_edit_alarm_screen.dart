@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/alarm_info.dart';
 import '../providers/alarm_provider.dart';
 import '../widgets/repeat_picker.dart';
+import '../widgets/content_surface.dart';
 import '../widgets/dial_interface.dart';
 import '../screens/ringtone_picker_screen.dart';
 import '../app.dart';
@@ -526,8 +527,8 @@ class _TimeWheel extends StatelessWidget {
         offAxisFraction: 0.0,
         looping: true,
         selectionOverlay: CupertinoPickerDefaultSelectionOverlay(
-          background: (onDark ? kDialMark : kBrandCopper).withValues(
-            alpha: 0.16,
+          background: kWheelMint.withValues(
+            alpha: MediaQuery.highContrastOf(context) ? 0.20 : 0.36,
           ),
         ),
         onSelectedItemChanged: onSelectedItemChanged,
@@ -555,7 +556,7 @@ class _WheelItem extends StatelessWidget {
         value.toString().padLeft(2, '0'),
         style: TextStyle(
           fontSize: 28,
-          fontWeight: FontWeight.w400,
+          fontWeight: FontWeight.w500,
           color: onDark ? kDialLight : kBrandTextPrimary,
           fontFamily: 'monospace',
           letterSpacing: -0.5,
