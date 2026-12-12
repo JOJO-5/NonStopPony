@@ -1,0 +1,76 @@
+name: Official Liquid Glass Widgets Android example
+
+on:
+  push:
+    branches: [experiment/native-liquid-glass]
+    paths:
+      - .github/workflows/native-liquid-glass-example.yml
+      - .github/acceptance/native-liquid-glass-example.py
+
+permissions:
+  contents: read
+
+jobs:
+  example:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 34
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: sdegenaar/liquid_glass_widgets
+          ref: 7d65fef452126989c92968b69f2b3498a044b113
+          path: upstream-glass
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          cache: true
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Create only the missing Android host and build the official catalog
+        timeout-minutes: 21
+        working-directory: upstream-glass/example
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=20000 -Dorg.gradle.internal.http.socketTimeout=30000"
+        run: |
+          flutter --version
+          flutter create --platforms=android --org dev.nonstoppony.validation --no-pub .
+          git diff --exit-code -- lib example.dart pubspec.yaml
+          flutter pub get
+          flutter build apk --debug --no-pub --target-platform android-x64 --verbose
+          mkdir -p "$GITHUB_WORKSPACE/official-apk"
+          cp build/app/outputs/flutter-apk/app-debug.apk "$GITHUB_WORKSPACE/official-apk/"
+          cp pubspec.lock "$GITHUB_WORKSPACE/official-apk/EXAMPLE_PUBSPEC.lock"
+          git rev-parse HEAD > "$GITHUB_WORKSPACE/official-apk/UPSTREAM_COMMIT"
+          (cd "$GITHUB_WORKSPACE/official-apk" && sha256sum app-debug.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: liquid-glass-widgets-1.28.0-official-example-apk
+          path: official-apk/
+      - run: sudo chmod a+rw /dev/kvm
+      - name: Explore the official catalog on Android
+        timeout-minutes: 9
+        env:
+          ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL: '5'
+        uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: Nexus 5X
+          cores: 4
+          ram-size: 3072M
+          emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
+          disable-animations: false
+          script: python3 -u .github/acceptance/native-liquid-glass-example.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: liquid-glass-widgets-1.28.0-official-android-screens
+          path: official-preview/
