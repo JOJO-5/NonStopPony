@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'content_surface.dart';
+
 enum _PermissionState { checking, available, denied, unavailable }
 
 /// The ability to use an exact alarm is not a guarantee of audible playback.
@@ -102,6 +104,14 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
       _PermissionState.unavailable => '无法检测 · 点此重试',
     };
     return OutlinedButton(
+      style: usesFrostedContentSurface(context)
+          ? const ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(Color(0x2290D2CF)),
+              side: WidgetStatePropertyAll(
+                BorderSide(color: Color(0x5562A1AA)),
+              ),
+            )
+          : null,
       onPressed: _opening || _refreshing || _state == _PermissionState.checking
           ? null
           : _onTap,

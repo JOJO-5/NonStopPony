@@ -12,6 +12,7 @@ import '../services/settings_preferences_service.dart';
 import '../utils/date_utils.dart';
 import '../screens/ringtone_picker_screen.dart';
 import '../screens/about_screen.dart';
+import '../widgets/content_surface.dart';
 import '../widgets/exact_alarm_permission_tile.dart';
 import '../widgets/dial_interface.dart';
 import '../app.dart';
@@ -696,10 +697,10 @@ class _Card extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: kSpace4, vertical: kSpace3),
-      decoration: BoxDecoration(
-        color: kBrandSurface,
-        borderRadius: BorderRadius.circular(kRadiusLg),
-        border: Border.all(color: kBrandOutlineVariant, width: 0.5),
+      decoration: contentSurfaceDecoration(
+        context,
+        radius: kRadiusLg,
+        borderWidth: 0.5,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

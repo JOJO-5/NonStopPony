@@ -4,6 +4,7 @@ import '../models/alarm_info.dart';
 import '../models/week_schedule.dart';
 import '../providers/schedule_provider.dart';
 import '../app.dart';
+import 'content_surface.dart';
 
 /// A tile displaying a single alarm with large time, repeat info, and toggle.
 class AlarmTile extends StatelessWidget {
@@ -27,14 +28,13 @@ class AlarmTile extends StatelessWidget {
         horizontal: kSpace5,
         vertical: kSpace1,
       ),
-      decoration: BoxDecoration(
-        color: kBrandSurface,
-        borderRadius: BorderRadius.circular(kRadiusMd),
-        border: Border.all(
-          color: MediaQuery.highContrastOf(context)
-              ? kBrandTextSecondary
-              : kBrandOutlineVariant,
-        ),
+      decoration: contentSurfaceDecoration(
+        context,
+        radius: kRadiusMd,
+        borderWidth: 1,
+        fallbackBorder: MediaQuery.highContrastOf(context)
+            ? kBrandTextSecondary
+            : kBrandOutlineVariant,
       ),
       child: Material(
         color: Colors.transparent,
