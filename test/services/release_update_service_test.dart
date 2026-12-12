@@ -25,13 +25,12 @@ ReleaseUpdate? select(
   int installed = 4009,
   String installedVersion = '2.0.7',
   List<String> abis = const ['arm64-v8a', 'armeabi-v7a'],
-}) =>
-    ReleaseUpdate.fromGitHub(
-      json,
-      installedCode: installed,
-      installedVersionName: installedVersion,
-      deviceAbis: abis,
-    );
+}) => ReleaseUpdate.fromGitHub(
+  json,
+  installedCode: installed,
+  installedVersionName: installedVersion,
+  deviceAbis: abis,
+);
 
 Matcher rejects(String code) => throwsA(
   isA<ReleaseUpdateException>().having((error) => error.code, 'code', code),
@@ -49,7 +48,10 @@ void main() {
 
   test('respects device ABI order and ignores unknown architectures', () {
     expect(select(release(), abis: ['arm64-v8a', 'x86_64'])!.abi, 'arm64-v8a');
-    expect(select(release(), abis: ['x86_64', 'arm64-v8a'], installed: 6009)!.abi, 'x86_64');
+    expect(
+      select(release(), abis: ['x86_64', 'arm64-v8a'], installed: 6009)!.abi,
+      'x86_64',
+    );
     expect(
       select(release(), abis: ['riscv64', 'armeabi-v7a'], installed: 3009)!.abi,
       'armeabi-v7a',
@@ -60,8 +62,14 @@ void main() {
   test('does not offer same-version or downgrade builds', () {
     expect(select(release(), installed: 4010), isNull);
     expect(select(release(), installed: 4011), isNull);
-    expect(select(release(), installed: 2010, installedVersion: '2.0.8'), isNull);
-    expect(select(release(), installed: 2009, installedVersion: '2.0.9'), isNull);
+    expect(
+      select(release(), installed: 2010, installedVersion: '2.0.8'),
+      isNull,
+    );
+    expect(
+      select(release(), installed: 2009, installedVersion: '2.0.9'),
+      isNull,
+    );
   });
 
   test('matches actual version codes for each official split APK', () {
@@ -96,10 +104,46 @@ void main() {
           .replaceFirst('v2.0.8%2B2010', 'v2.0.9%2B2011');
     }
     expect(
-      select(rc, installed: 6010, installedVersion: '2.0.8', abis: ['x86_64'])
-          ?.versionCode,
+      select(
+        rc,
+        installed: 6010,
+        installedVersion: '2.0.8',
+        abis: ['x86_64'],
+      )?.versionCode,
       6011,
     );
+  });
+
+  test('offers the 2.0.10 candidate to each official 2.0.9 split', () {
+    final candidate = release()..['tag_name'] = 'v2.0.10+2012';
+    for (final asset in candidate['assets'] as List) {
+      asset['browser_download_url'] = (asset['browser_download_url'] as String)
+          .replaceFirst('v2.0.8%2B2010', 'v2.0.10%2B2012');
+    }
+    for (final (abi, code) in [
+      ('armeabi-v7a', 3012),
+      ('arm64-v8a', 4012),
+      ('x86_64', 6012),
+    ]) {
+      final update = select(
+        candidate,
+        installed: code - 1,
+        installedVersion: '2.0.9',
+        abis: [abi],
+      )!;
+      expect(update.versionCode, code);
+      expect(update.versionName, '2.0.10');
+      expect(ReleaseUpdateClient.isOfficialDownload(update), isTrue);
+      expect(
+        select(
+          candidate,
+          installed: code,
+          installedVersion: '2.0.10',
+          abis: [abi],
+        ),
+        isNull,
+      );
+    }
   });
 
   test('declines draft and pre-release metadata', () {
