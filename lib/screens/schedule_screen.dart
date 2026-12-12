@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/schedule_provider.dart';
 import '../widgets/week_schedule_calendar.dart';
+import '../widgets/content_surface.dart';
 import '../widgets/dial_interface.dart';
 import '../app.dart';
 
@@ -85,7 +86,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget _buildMonthNavigation() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: kSpace5),
-      child: DialPlate(
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: kSpace2,
+          vertical: kSpace1,
+        ),
+        decoration: contentSurfaceDecoration(
+          context,
+          radius: kRadiusLg,
+          borderWidth: 1,
+        ),
         child: Row(
           children: [
             IconButton(
@@ -95,10 +105,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               color: kDialLight,
             ),
             Expanded(
-              child: DialReadout(
-                '$_currentYear年$_currentMonth月',
-                size: 23,
-                alignment: TextAlign.center,
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                runSpacing: kSpace1,
+                children: [
+                  DialReadout('$_currentYear年', size: 23),
+                  DialReadout('$_currentMonth月', size: 23),
+                ],
               ),
             ),
             IconButton(
@@ -118,11 +131,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       padding: const EdgeInsets.symmetric(horizontal: kSpace5),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: kBrandSurface,
-          borderRadius: BorderRadius.circular(kRadiusMd),
-          border: Border.all(color: kBrandOutlineVariant, width: 0.5),
-          boxShadow: kShadowSoft,
+        decoration: contentSurfaceDecoration(
+          context,
+          radius: kRadiusMd,
+          borderWidth: 1,
         ),
         child: Column(
           children: [

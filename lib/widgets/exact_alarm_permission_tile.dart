@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'content_surface.dart';
+import '../app.dart';
 
 enum _PermissionState { checking, available, denied, unavailable }
 
@@ -97,34 +97,68 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
 
   @override
   Widget build(BuildContext context) {
+    final available = _state == _PermissionState.available;
+    final needsAction =
+        _state == _PermissionState.denied ||
+        _state == _PermissionState.unavailable;
     final description = switch (_state) {
       _PermissionState.checking => '正在检测…',
-      _PermissionState.available => '已可用 · 系统允许精确排程',
+      _PermissionState.available => '系统允许精确排程',
       _PermissionState.denied => '未授权 · 点此打开系统设置',
       _PermissionState.unavailable => '无法检测 · 点此重试',
     };
     return OutlinedButton(
-      style: usesFrostedContentSurface(context)
-          ? const ButtonStyle(
-              backgroundColor: WidgetStatePropertyAll(Color(0x2290D2CF)),
-              side: WidgetStatePropertyAll(
-                BorderSide(color: Color(0x5562A1AA)),
-              ),
-            )
-          : null,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: kBrandTextPrimary,
+        padding: const EdgeInsets.all(kSpace2),
+        minimumSize: const Size(48, 48),
+        side: needsAction
+            ? const BorderSide(color: kBrandCopperDeep)
+            : BorderSide.none,
+        backgroundColor: needsAction ? kBrandSurface : Colors.transparent,
+      ),
       onPressed: _opening || _refreshing || _state == _PermissionState.checking
           ? null
           : _onTap,
       child: Row(
         children: [
-          const Icon(Icons.alarm_rounded, size: 20),
+          const Icon(Icons.alarm_rounded, size: 20, color: kBrandCopper),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('精确闹钟权限'),
-                Text(description, style: Theme.of(context).textTheme.bodySmall),
+                Wrap(
+                  spacing: kSpace2,
+                  runSpacing: kSpace1,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text(
+                      '精确闹钟权限',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (available)
+                      const Text(
+                        '✓ 已可用',
+                        style: TextStyle(
+                          color: kBrandCopperDeep,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+                Text(
+                  description,
+                  style: TextStyle(
+                    color: needsAction ? kBrandCopperDeep : kBrandTextSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
                 if (_showManualInstructions)
                   Text(
                     '如果没有打开授权页面，可在系统设置中搜索「闹钟和提醒」。',
@@ -134,7 +168,9 @@ class _ExactAlarmPermissionTileState extends State<ExactAlarmPermissionTile>
             ),
           ),
           if (_state == _PermissionState.denied)
-            const Icon(Icons.chevron_right, size: 18),
+            const Icon(Icons.chevron_right, size: 18)
+          else if (_state == _PermissionState.unavailable)
+            const Icon(Icons.refresh, size: 18),
         ],
       ),
     );

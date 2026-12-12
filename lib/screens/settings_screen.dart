@@ -119,7 +119,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         childrenPadding: const EdgeInsets.only(top: kSpace2),
         leading: const Icon(Icons.help_outline_rounded, color: kBrandCopper),
         title: const _SettingsTitle('响铃排障'),
-        subtitle: const Text('测试通知、小米 / HyperOS 和锁屏设置'),
+        subtitle: const Wrap(
+          spacing: kSpace2,
+          children: [Text('通知测试'), Text('HyperOS'), Text('锁屏设置')],
+        ),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildDiagnosticSection(context),
@@ -153,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     final autoType = autoWeekType(now);
     final autoLabel = autoType == WeekType.single ? '单休周' : '双休周';
-    final resolvedLabel = resolvedType == WeekType.single ? '单休周' : '双休周';
+    final source = hasOverride ? '手动设置' : '联动调整';
 
     return _SettingsSection(
       title: '当前周',
@@ -174,7 +177,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               Text(
-                '自动: $autoLabel',
+                resolvedType == autoType
+                    ? (hasOverride ? '手动设置 · 与自动一致' : '自动排班')
+                    : '$source · 自动为$autoLabel',
                 style: const TextStyle(
                   fontSize: 13,
                   color: kBrandTextSecondary,
@@ -219,31 +224,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       provider.removeOverride(now.year, now.month, weekOfMonth),
                 ),
             ],
-          ),
-          const SizedBox(height: kSpace2),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: kSpace3,
-              vertical: 5,
-            ),
-            decoration: BoxDecoration(
-              color:
-                  (resolvedType == WeekType.single
-                          ? kBrandCopper
-                          : kSemanticSuccess)
-                      .withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(kRadiusSm),
-            ),
-            child: Text(
-              '当前: $resolvedLabel',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: resolvedType == WeekType.single
-                    ? kBrandCopper
-                    : kSemanticSuccess,
-              ),
-            ),
           ),
         ],
       ),
@@ -696,7 +676,10 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: kSpace4, vertical: kSpace3),
+      padding: const EdgeInsets.symmetric(
+        horizontal: kSpace4,
+        vertical: kSpace3,
+      ),
       decoration: contentSurfaceDecoration(
         context,
         radius: kRadiusLg,
@@ -869,29 +852,44 @@ class _TypeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(kRadiusSm),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        alignment: Alignment.center,
-        width: 84,
-        padding: const EdgeInsets.symmetric(horizontal: kSpace2, vertical: 6),
-        decoration: BoxDecoration(
-          color: active ? activeColor : activeColor.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(kRadiusSm),
-          border: Border.all(
-            color: active ? activeColor : activeColor.withValues(alpha: 0.25),
-            width: 0.5,
+    return Semantics(
+      selected: active,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(kRadiusSm),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.center,
+          width: 48 + MediaQuery.textScalerOf(context).scale(12) * 3,
+          padding: const EdgeInsets.symmetric(horizontal: kSpace2, vertical: 6),
+          decoration: BoxDecoration(
+            color: active ? activeColor : activeColor.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(kRadiusSm),
+            border: Border.all(
+              color: active ? activeColor : activeColor.withValues(alpha: 0.25),
+              width: 0.5,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? Colors.white : activeColor,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (active) ...[
+                const Icon(Icons.check_rounded, size: 16, color: Colors.white),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    color: active ? Colors.white : activeColor,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -998,21 +996,22 @@ class _PermissionButton extends StatelessWidget {
                   label,
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                     color: kBrandTextPrimary,
                   ),
                 ),
                 Text(
                   desc,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
                     color: kBrandTextSecondary,
                   ),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, size: 18, color: kBrandOutline),
+          const Icon(Icons.chevron_right, size: 18, color: kBrandTextSecondary),
         ],
       ),
     );

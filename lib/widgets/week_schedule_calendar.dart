@@ -5,6 +5,7 @@ import '../providers/schedule_provider.dart';
 import '../services/holiday_service.dart';
 import '../utils/date_utils.dart' as alarm_utils;
 import '../app.dart';
+import 'content_surface.dart';
 
 /// Monthly calendar widget showing week rows with 单休/双休 type badges
 /// and holiday/workday markers.
@@ -113,9 +114,7 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: isWeekend
-                        ? _orange.withValues(alpha: 0.7)
-                        : kBrandTextSecondary,
+                    color: isWeekend ? _orange : kBrandTextSecondary,
                   ),
                 ),
               ),
@@ -148,62 +147,71 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Material(
-        color: kBrandSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kRadiusMd),
-          side: const BorderSide(color: kBrandOutlineVariant),
+      child: DecoratedBox(
+        decoration: contentSurfaceDecoration(
+          context,
+          radius: kRadiusMd,
+          borderWidth: 1,
         ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(kRadiusMd),
-          onTap: () => _showWeekTypeSheet(
-            context,
-            week.weekOfMonth,
-            weekType,
-            week.days.first,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: kSpace2,
-                  runSpacing: kSpace1,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      '第${week.weekOfMonth}周',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(kRadiusMd),
+            onTap: () => _showWeekTypeSheet(
+              context,
+              week.weekOfMonth,
+              weekType,
+              week.days.first,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: kSpace2,
+                          runSpacing: kSpace1,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '第${week.weekOfMonth}周',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              badgeText,
+                              style: TextStyle(
+                                color: badgeColor,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (hasOverride) const Text('(手动)'),
+                          ],
+                        ),
                       ),
-                    ),
-                    Text(
-                      badgeText,
-                      style: TextStyle(
-                        color: badgeColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                      const Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: kBrandCopperDeep,
                       ),
-                    ),
-                    if (hasOverride) const Text('(手动)'),
-                    const Icon(
-                      Icons.chevron_right,
-                      size: 18,
-                      color: kBrandCopperDeep,
-                    ),
-                  ],
-                ),
-                const Divider(height: kSpace4, color: kBrandOutlineVariant),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final day in week.days)
-                      Expanded(child: _buildDayCell(day, isSingle)),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                  const Divider(height: kSpace4, color: kBrandOutlineVariant),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final day in week.days)
+                        Expanded(child: _buildDayCell(day, isSingle)),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -293,7 +301,7 @@ class _WeekScheduleCalendarState extends State<WeekScheduleCalendar> {
             Text(
               marker,
               style: TextStyle(
-                fontSize: 8,
+                fontSize: 10,
                 fontWeight: FontWeight.w700,
                 color: textColor,
                 height: 1.2,

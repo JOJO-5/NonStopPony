@@ -120,6 +120,47 @@ void main() {
     );
   });
 
+  testWidgets('dragging the mint band moves only the touched wheel', (
+    tester,
+  ) async {
+    var picked = const Duration(hours: 2, minutes: 5, seconds: 10);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 320,
+              child: TimerPicker(
+                initial: picked,
+                onChanged: (duration) => picked = duration,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var index = 0; index < 3; index++) {
+      final before = [
+        picked.inHours,
+        picked.inMinutes % 60,
+        picked.inSeconds % 60,
+      ];
+      await tester.timedDrag(
+        find.byType(CupertinoPicker).at(index),
+        const Offset(0, -70),
+        const Duration(milliseconds: 500),
+      );
+      await tester.pumpAndSettle();
+      final after = [
+        picked.inHours,
+        picked.inMinutes % 60,
+        picked.inSeconds % 60,
+      ];
+      expect(after[index], isNot(before[index]));
+      expect(after..removeAt(index), before..removeAt(index));
+    }
+  });
+
   testWidgets('preset, readout and three wheels share the exact duration', (
     tester,
   ) async {

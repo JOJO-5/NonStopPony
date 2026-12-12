@@ -218,6 +218,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('timer start is fully above the dock at maximum scroll at 200%', (
+    tester,
+  ) async {
+    await pumpNarrowHome(tester, textScale: 2);
+    await tester.tap(find.text('计时').hitTestable());
+    await tester.pumpAndSettle();
+    final list = find.byType(ListView);
+    final scroll = tester
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    scroll.jumpTo(scroll.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(scroll.extentAfter, closeTo(0, 0.1));
+    final start = find.widgetWithText(FilledButton, '开始计时');
+    final rect = tester.getRect(start);
+    final shell = tester
+        .widgetList<Scaffold>(find.byType(Scaffold))
+        .singleWhere((scaffold) => scaffold.bottomNavigationBar != null);
+    final dock = tester.getRect(find.byWidget(shell.bottomNavigationBar!));
+    expect(rect.top, greaterThan(24));
+    expect(rect.bottom, lessThanOrEqualTo(dock.top - 12));
+    expect(start.hitTestable(at: const Alignment(0, .85)), findsOneWidget);
+    await tester.tapAt(rect.bottomCenter - const Offset(0, 8));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('暂停'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('empty home fits a 360 × 640 dp phone with system bars', (
     tester,
   ) async {
