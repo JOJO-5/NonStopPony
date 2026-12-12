@@ -48,11 +48,11 @@ jobs:
           profile: Nexus 5X
           cores: 4
           ram-size: 3072M
-          emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
+          emulator-options: -no-window -gpu swiftshader -feature Vulkan -no-snapshot -no-boot-anim -noaudio -no-metrics
           disable-animations: false
           script: python3 -u .github/acceptance/native-liquid-glass-example.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: liquid-glass-widgets-1.28.0-official-android-screens
+          name: liquid-glass-widgets-1.28.0-official-swiftshader-screens
           path: official-preview/
