@@ -77,6 +77,8 @@ jobs:
           set -euo pipefail
           adb install -g verify-preview/official-x86_64.apk
           adb install -g verify-preview/preview-x86_64.apk
+          adb shell cmd deviceidle whitelist +com.example.alarm_clock.glasspreview2
+          adb shell appops set com.example.alarm_clock.glasspreview2 SCHEDULE_EXACT_ALARM allow
           adb shell pm path com.example.alarm_clock
           adb shell pm path com.example.alarm_clock.glasspreview2
           adb shell input keyevent 224
@@ -84,14 +86,17 @@ jobs:
           adb shell wm size 780x1688
           adb shell wm density 320
           adb shell am start -W -n com.example.alarm_clock.glasspreview2/com.example.alarm_clock.MainActivity
-          for attempt in 1 2 3 4 5; do
-            sleep 3
-            adb shell uiautomator dump /sdcard/preview-smoke.xml || continue
-            adb pull /sdcard/preview-smoke.xml verify-preview/home.xml
-            if grep -q '添加闹钟' verify-preview/home.xml; then
+          adb exec-out screencap -p > verify-preview/launch.png
+          for attempt in $(seq 1 10); do
+            sleep 2
+            if adb shell uiautomator dump /sdcard/preview-smoke.xml &&
+               adb pull /sdcard/preview-smoke.xml verify-preview/home.xml &&
+               grep -q '添加闹钟' verify-preview/home.xml; then
               break
             fi
-            adb shell input keyevent 4
+            if adb shell dumpsys activity activities | grep -E 'topResumedActivity.*RequestIgnoreBatteryOptimizations'; then
+              adb shell input keyevent 4
+            fi
           done
           grep -q '添加闹钟' verify-preview/home.xml
           adb shell pm path com.example.alarm_clock
@@ -100,8 +105,16 @@ jobs:
             adb exec-out screencap -p > "verify-preview/$1.png"
           }
           tap() {
-            adb shell uiautomator dump /sdcard/current.xml >/dev/null
-            adb pull /sdcard/current.xml verify-preview/current.xml >/dev/null
+            rm -f verify-preview/current.xml
+            for retry in 1 2 3 4; do
+              adb shell rm -f /sdcard/current.xml
+              if adb shell uiautomator dump /sdcard/current.xml >/dev/null &&
+                 adb pull /sdcard/current.xml verify-preview/current.xml >/dev/null; then
+                break
+              fi
+              sleep 1
+            done
+            test -s verify-preview/current.xml
             local point
             point=$(python3 - "$1" <<'PY'
           import sys, re, xml.etree.ElementTree as ET
