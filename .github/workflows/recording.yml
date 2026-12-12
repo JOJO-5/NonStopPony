@@ -65,6 +65,10 @@ jobs:
           def ui(tag):
               nodes()
               Path('preview/'+tag+'.xml').write_bytes(Path('preview/last-ui.xml').read_bytes())
+          def install(which):
+              assert b'Success' in adb('install','-g',f'verify-apks/{which}.apk')
+              shell('cmd','appops','set',api['PACKAGE'],'SCHEDULE_EXACT_ALARM','allow')
+              api['launch'](which)
           def firstscreens(prefix):
               for t,h,s in [('计时','倒计时','timer'),('日程','工作与休息','schedule'),('设置','闹钟设置','settings')]:
                   tab(t,h)
@@ -72,10 +76,10 @@ jobs:
               swipe(44,1290,480)
               capture(prefix+'-settings-scroll')
               ui(prefix+'-settings')
-          api['install']('before')
+          install('before')
           firstscreens('before')
           adb('uninstall',api['PACKAGE'])
-          api['install']('after')
+          install('after')
           shell('settings','put','system','show_touches','1')
           movie='/sdcard/three-pages.mp4'
           rec=subprocess.Popen(['adb','shell','screenrecord','--size','780x1688','--bit-rate','5000000','--time-limit','90',movie])
