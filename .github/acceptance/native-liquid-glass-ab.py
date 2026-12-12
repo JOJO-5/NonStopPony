@@ -132,7 +132,7 @@ def compare(images):
     difference = ImageChops.difference(images[0], images[1]).crop(CROP)
     changed = sum(max(pixel) > 20 for pixel in difference.getdata())
     print('Pixels visibly changed in the detail crop with native glass toggled:', changed)
-    assert changed > 2200, 'The native glass variant did not visibly affect the backdrop'
+    return changed
 
 
 def main():
@@ -161,7 +161,13 @@ def main():
         install(variant)
         assert stable_layout() == fixture, f'{variant}: accessible alarm layout changed'
         images.append(capture(name))
-    compare(images)
+    changed = compare(images)
+    assert tap('设置'), 'Settings tab is no longer tappable with glass on'
+    assert position('精确闹钟权限', False), 'Settings did not render with glass on'
+    capture('08-settings-glass-on-build')
+    assert tap('闹钟'), 'Alarm tab could not be reopened'
+    capture('09-home-glass-after-return')
+    assert changed > 2200, 'The native A/B difference was below the pre-set threshold'
     logs = adb('logcat', '-d', '-v', 'brief', 'flutter:V', 'AndroidRuntime:E', '*:S').decode()
     assert 'Using the Impeller rendering backend' in logs
     assert not any(word in logs for word in (
