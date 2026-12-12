@@ -191,15 +191,22 @@ def main():
     # Let the ring activity close through its ordinary UI.
     shell('input','keyevent','224')
     shell('wm','dismiss-keyguard')
-    press(['关闭闹钟','关闭'],[pkg],3)
+    # A fresh emulator shows Android's teaching overlay on the first
+    # immersive activity. Dismiss it, then close the ringing screen normally.
+    if press(['GOT IT'],['android'],2):
+        capture('03-immersive-tip-dismissed')
+    assert press(['关闭闹钟','关闭'],[pkg],6), 'Could not close the actual ringing screen'
     home()
     visible_alarms()
-    capture('03-retained-home')
+    assert read_alarm_rows()==baseline
+    tomorrow=(target + 86400)*1000
+    assert f'Scheduled alarmId={active} plannedEpochMillis={tomorrow} mode=exact' in alarm_logs()
+    capture('04-retained-home')
     assert press('设置',[pkg])
     assert scroll_to('检查更新')
     assert press('当前已是最新正式版',[pkg],15), 'Production check did not return current/latest'
     assert find(['下载 APK'],[pkg]) is None
-    capture('04-production-check')
+    capture('05-production-check')
     print('Production candidate checked GitHub and declined the older official release.')
 
 if __name__=='__main__':
