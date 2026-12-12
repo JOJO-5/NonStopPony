@@ -1,4 +1,4 @@
-name: Installable glass preview (isolated Android package)
+name: Soft-light glass preview and independent Android interaction recording
 
 on:
   push:
@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6808a9176e9effd61c3c958c0c80ecd97a917643
+          ref: f3271d1465a327bf322463cbbaf68404362b7d21
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -50,21 +50,21 @@ jobs:
         env:
           GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=20000 -Dorg.gradle.internal.http.socketTimeout=30000"
         run: |
-          test "$(git rev-parse HEAD)" = 6808a9176e9effd61c3c958c0c80ecd97a917643
+          test "$(git rev-parse HEAD)" = f3271d1465a327bf322463cbbaf68404362b7d21
           test ! -f android/key.properties
-          sed -i 's/applicationId = "com.example.alarm_clock"/applicationId = "com.example.alarm_clock.glasspreview"/' android/app/build.gradle.kts
-          sed -i 's/android:label="战马闹钟"/android:label="战马闹钟·玻璃预览"/' android/app/src/main/AndroidManifest.xml
-          grep -Fx '        applicationId = "com.example.alarm_clock.glasspreview"' android/app/build.gradle.kts
+          sed -i 's/applicationId = "com.example.alarm_clock"/applicationId = "com.example.alarm_clock.glasspreview2"/' android/app/build.gradle.kts
+          sed -i 's/android:label="战马闹钟"/android:label="战马闹钟·柔光预览"/' android/app/src/main/AndroidManifest.xml
+          grep -Fx '        applicationId = "com.example.alarm_clock.glasspreview2"' android/app/build.gradle.kts
           flutter pub get
           flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64 --no-pub
           mkdir -p preview-apk verify-preview
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk 'preview-apk/NonStopPony-GlassPreview-arm64-v8a.apk'
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk 'preview-apk/NonStopPony-SoftLightPreview-arm64-v8a.apk'
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk verify-preview/preview-x86_64.apk
           bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           for apk in preview-apk/*.apk verify-preview/*.apk; do
             "$bt/aapt" dump badging "$apk" > "${apk}.txt"
-            grep "^package: name='com.example.alarm_clock.glasspreview'" "${apk}.txt"
-            grep '战马闹钟·玻璃预览' "${apk}.txt"
+            grep "^package: name='com.example.alarm_clock.glasspreview2'" "${apk}.txt"
+            grep '战马闹钟·柔光预览' "${apk}.txt"
             "$bt/apksigner" verify "$apk"
           done
           grep "^native-code: 'arm64-v8a'" preview-apk/*.apk.txt
@@ -78,12 +78,12 @@ jobs:
           adb install -g verify-preview/official-x86_64.apk
           adb install -g verify-preview/preview-x86_64.apk
           adb shell pm path com.example.alarm_clock
-          adb shell pm path com.example.alarm_clock.glasspreview
+          adb shell pm path com.example.alarm_clock.glasspreview2
           adb shell input keyevent 224
           adb shell wm dismiss-keyguard
           adb shell wm size 780x1688
           adb shell wm density 320
-          adb shell am start -W -n com.example.alarm_clock.glasspreview/com.example.alarm_clock.MainActivity
+          adb shell am start -W -n com.example.alarm_clock.glasspreview2/com.example.alarm_clock.MainActivity
           for attempt in 1 2 3 4 5; do
             sleep 3
             adb shell uiautomator dump /sdcard/preview-smoke.xml || continue
@@ -94,9 +94,67 @@ jobs:
             adb shell input keyevent 4
           done
           grep -q '添加闹钟' verify-preview/home.xml
-          adb exec-out screencap -p > verify-preview/preview-home.png
           adb shell pm path com.example.alarm_clock
-          adb shell pm path com.example.alarm_clock.glasspreview
+          adb shell pm path com.example.alarm_clock.glasspreview2
+          snap() {
+            adb exec-out screencap -p > "verify-preview/$1.png"
+          }
+          tap() {
+            adb shell uiautomator dump /sdcard/current.xml >/dev/null
+            adb pull /sdcard/current.xml verify-preview/current.xml >/dev/null
+            local point
+            point=$(python3 - "$1" <<'PY'
+          import sys, re, xml.etree.ElementTree as ET
+          label=sys.argv[1]
+          items=[]
+          for n in ET.parse('verify-preview/current.xml').iter('node'):
+              values=[n.get('text','').strip(),n.get('content-desc','').strip()]
+              if label in values or any(v.startswith(label+'\n') for v in values):
+                  box=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+                  if len(box)==4 and box[2]>box[0] and box[3]>box[1]:
+                      items.append((n.get('clickable')!='true',(box[2]-box[0])*(box[3]-box[1]),box))
+          if not items:
+              raise SystemExit('Missing control: '+label)
+          x,y,x2,y2=min(items)[2]
+          print((x+x2)//2,(y+y2)//2)
+          PY
+            )
+            adb shell input tap $point
+            sleep 1
+          }
+          snap home-empty
+          adb logcat -d > verify-preview/first-logcat.txt
+          adb shell screenrecord --bit-rate 4000000 --time-limit 90 /sdcard/soft-light.mp4 &
+          record=$!
+          finish() {
+            adb shell pkill -2 screenrecord || true
+            wait "$record" || true
+            adb pull /sdcard/soft-light.mp4 verify-preview/soft-light.mp4 || true
+          }
+          trap finish EXIT
+          tap '添加闹钟'
+          snap alarm-editor
+          tap '保存'
+          snap home-saved
+          tap '设置'
+          snap settings-top
+          adb shell input swipe 480 1330 480 620 450
+          sleep 1
+          snap settings-scrolled
+          tap '计时'
+          snap timer
+          tap '开始计时'
+          snap timer-running
+          tap '取消'
+          tap '闹钟'
+          snap home-return
+          adb shell settings put system font_scale 2.0
+          adb shell wm size 720x1280
+          sleep 3
+          snap large-text-home
+          adb logcat -d > verify-preview/logcat.txt
+          test -s verify-preview/timer-running.png
+          test -s verify-preview/settings-scrolled.png
           SH
       - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
         timeout-minutes: 8
@@ -113,12 +171,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('preview-apk/*.apk') != ''
         with:
-          name: NonStopPony-GlassPreview-arm64
+          name: NonStopPony-SoftLightPreview-arm64
           path: preview-apk/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: NonStopPony-GlassPreview-Android-Smoke
+          name: NonStopPony-SoftLightPreview-Android-Smoke
           path: |
-            verify-preview/home.xml
-            verify-preview/preview-home.png
+            verify-preview/*.png
+            verify-preview/*.xml
+            verify-preview/*.mp4
+            verify-preview/*logcat.txt
