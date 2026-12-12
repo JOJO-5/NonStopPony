@@ -123,6 +123,8 @@ def main():
     run('adb','wait-for-device')
     shell('wm','size','720x1280')
     shell('wm','density','280')
+    # Skip Android's one-time immersive-mode coaching on this test device.
+    shell('settings','put','secure','immersive_mode_confirmations','confirmed')
     shell('dumpsys','deviceidle','whitelist','+'+pkg)
     shell('cmd','appops','set',pkg,'SCHEDULE_EXACT_ALARM','allow')
     shell('settings','put','global','auto_time','0')
@@ -191,11 +193,13 @@ def main():
     # Let the ring activity close through its ordinary UI.
     shell('input','keyevent','224')
     shell('wm','dismiss-keyguard')
-    # A fresh emulator shows Android's teaching overlay on the first
-    # immersive activity. Dismiss it, then close the ringing screen normally.
-    if press(['GOT IT'],['android'],2):
-        capture('03-immersive-tip-dismissed')
-    assert press(['关闭闹钟','关闭'],[pkg],6), 'Could not close the actual ringing screen'
+    # The clock animates continuously and UiAutomator waits for idle. Use
+    # the visible close control located from the prior 720x1280 captures.
+    time.sleep(2)
+    capture('03-ringing-controls')
+    shell('input','tap','450','1075')
+    time.sleep(3)
+    capture('03-after-ring-close')
     home()
     visible_alarms()
     assert read_alarm_rows()==baseline
