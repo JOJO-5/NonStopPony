@@ -1,3 +1,4 @@
+import '../widgets/home_glass_background.dart';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -154,11 +155,10 @@ class _RingtonePickerScreenState extends State<RingtonePickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: kBrandWarmBg,
+    return WaterScaffold(
       appBar: AppBar(
         title: const Text('选择铃声'),
-        backgroundColor: kBrandWarmBg,
+        backgroundColor: Colors.transparent,
         foregroundColor: kBrandTextPrimary,
         elevation: 0,
         actions: [

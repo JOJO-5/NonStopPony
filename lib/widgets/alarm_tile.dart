@@ -63,29 +63,7 @@ class AlarmTile extends StatelessWidget {
                   );
                   final toggle = Semantics(
                     label: '闹钟启用状态',
-                    child: Flex(
-                      direction: stacked ? Axis.horizontal : Axis.vertical,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Switch(value: isActive, onChanged: (_) => onToggle()),
-                        if (stacked) const SizedBox(width: kSpace2),
-                        Text(
-                          isActive ? '已开启' : '已停用',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: isActive
-                                ? kBrandCopperDeep
-                                : kBrandTextSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                  const edit = Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: kBrandTextMuted,
+                    child: Switch(value: isActive, onChanged: (_) => onToggle()),
                   );
                   if (stacked) {
                     return Column(
@@ -94,8 +72,8 @@ class AlarmTile extends StatelessWidget {
                         details,
                         const SizedBox(height: kSpace2),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [toggle, edit],
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [toggle],
                         ),
                       ],
                     );
@@ -103,8 +81,6 @@ class AlarmTile extends StatelessWidget {
                   return Row(
                     children: [
                       Expanded(child: details),
-                      const SizedBox(width: kSpace2),
-                      edit,
                       const SizedBox(width: kSpace2),
                       toggle,
                     ],
@@ -137,7 +113,7 @@ class _TimeDisplay extends StatelessWidget {
           style: TextStyle(
             color: alarm.isEnabled ? kBrandTextPrimary : kBrandTextMuted,
             fontSize: 32,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w400,
             letterSpacing: -0.6,
             fontFeatures: const [FontFeature.tabularFigures()],
             height: 1.15,

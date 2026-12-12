@@ -2,8 +2,35 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:provider/provider.dart';
 
-/// A single stationary backdrop shared by every tab in the main shell.
+import '../providers/water_motion.dart';
+import '../app.dart';
+
+/// Standalone routes need their own backdrop above the previous route.
+class WaterScaffold extends StatelessWidget {
+  const WaterScaffold({super.key, this.appBar, required this.body});
+  final PreferredSizeWidget? appBar;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    final contrast = MediaQuery.highContrastOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (!contrast) const HomeGlassBackground(),
+        Scaffold(
+          backgroundColor: contrast ? kBrandWarmBg : Colors.transparent,
+          appBar: appBar,
+          body: body,
+        ),
+      ],
+    );
+  }
+}
+
+/// A single motion-aware backdrop shared by every tab in the main shell.
 class HomeGlassBackground extends StatelessWidget {
   const HomeGlassBackground({super.key});
 
@@ -62,8 +89,44 @@ class AmbientGlassTexture extends StatelessWidget {
   final double bottom;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(painter: _AmbientGlassPainter(viewport, left, bottom));
+  Widget build(BuildContext context) {
+    final motion = context.watch<WaterMotion?>();
+    final fallback = CustomPaint(
+      painter: _AmbientGlassPainter(viewport, left, bottom),
+    );
+    if (motion == null || MediaQuery.highContrastOf(context)) return fallback;
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final world = viewport ?? constraints.biggest;
+        // Both crops use the same oversized image and the same translation.
+        const inset = 26.0;
+        return Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.hardEdge,
+          children: [
+            fallback,
+            Positioned(
+              left: -left - inset,
+              bottom: -bottom - inset,
+              width: world.width + 2 * inset,
+              height: world.height + 2 * inset,
+              child: ValueListenableBuilder<Offset>(
+                valueListenable: motion.offset,
+                builder: (_, shift, image) =>
+                    Transform.translate(offset: shift, child: image),
+                child: Image.asset(
+                  'assets/water_light.png',
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _AmbientGlassPainter extends CustomPainter {

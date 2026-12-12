@@ -22,8 +22,10 @@ import androidx.work.WorkManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.EventChannel
 
 class MainActivity : FlutterActivity() {
+    private val waterTilt by lazy { WaterTilt(this) }
     companion object {
         private const val TAG = "MainActivity"
         private const val RINGTONE_PICK_REQUEST = 1001      // custom audio
@@ -57,6 +59,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         releaseInstaller.register(flutterEngine.dartExecutor.binaryMessenger)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "alarm_clock/water_tilt")
+            .setStreamHandler(waterTilt)
 
         // Settings channel: open app settings page + check battery optimization
         MethodChannel(
@@ -525,6 +529,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        waterTilt.onCancel(null)
         try {
             unregisterReceiver(alarmDismissedReceiver)
         } catch (_: Exception) {

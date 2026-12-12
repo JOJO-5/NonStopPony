@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +8,7 @@ import '../models/alarm_info.dart';
 import '../services/alarm_notification_service.dart';
 import '../services/holiday_service.dart';
 import '../widgets/alarm_tile.dart';
+import '../widgets/content_surface.dart';
 import '../widgets/dial_interface.dart';
 import '../providers/schedule_provider.dart';
 import '../models/week_schedule.dart';
@@ -195,34 +195,48 @@ class _AlarmListScreenState extends State<AlarmListScreen>
                       children: [
                         _AlarmHeader(date: dateStr, onAdd: _navigateToAdd),
                         const SizedBox(height: kSpace4),
-                        _NextAlarmSummary(
-                          alarm: _nextAlarm,
-                          loading: _nextAlarmLoading,
-                          error: _nextAlarmError,
-                          empty: provider.loaded && provider.alarms.isEmpty,
-                          now: now,
-                        ),
-                        const SizedBox(height: kSpace3),
-                        Wrap(
-                          spacing: kSpace3,
-                          runSpacing: kSpace1,
-                          children: [
-                            _DayDetail(
-                              icon: isSingleWeek
-                                  ? Icons.wb_twilight_rounded
-                                  : Icons.weekend_rounded,
-                              text: isSingleWeek ? '本周单休' : '本周双休',
+                        GlassPanel(
+                          child: Padding(
+                            padding: const EdgeInsets.all(kSpace5),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _NextAlarmSummary(
+                                  alarm: _nextAlarm,
+                                  loading: _nextAlarmLoading,
+                                  error: _nextAlarmError,
+                                  empty:
+                                      provider.loaded &&
+                                      provider.alarms.isEmpty,
+                                  now: now,
+                                ),
+                                const SizedBox(height: kSpace3),
+                                Wrap(
+                                  spacing: kSpace3,
+                                  runSpacing: kSpace1,
+                                  children: [
+                                    _DayDetail(
+                                      icon: isSingleWeek
+                                          ? Icons.wb_twilight_rounded
+                                          : Icons.weekend_rounded,
+                                      text: isSingleWeek ? '本周单休' : '本周双休',
+                                    ),
+                                    if (_todayHoliday != null)
+                                      _DayDetail(
+                                        icon: _todayHoliday!.isHoliday
+                                            ? Icons.beach_access_rounded
+                                            : Icons.work_rounded,
+                                        text:
+                                            _todayHoliday!.name ??
+                                            (_todayHoliday!.isHoliday
+                                                ? '假期'
+                                                : '补班'),
+                                      ),
+                                  ],
+                                ),
+                              ],
                             ),
-                            if (_todayHoliday != null)
-                              _DayDetail(
-                                icon: _todayHoliday!.isHoliday
-                                    ? Icons.beach_access_rounded
-                                    : Icons.work_rounded,
-                                text:
-                                    _todayHoliday!.name ??
-                                    (_todayHoliday!.isHoliday ? '假期' : '补班'),
-                              ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
@@ -335,7 +349,22 @@ class _AlarmHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final heading = DialHeading('战马闹钟', detail: date);
-    final add = DialAction(label: '添加闹钟', icon: Icons.add, onPressed: onAdd);
+    final add = DecoratedBox(
+      decoration: contentSurfaceDecoration(
+        context,
+        radius: kRadiusPill,
+        borderWidth: 1,
+      ),
+      child: TextButton.icon(
+        onPressed: onAdd,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('添加闹钟'),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: kBrandTextPrimary,
+        ),
+      ),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 300 ||
@@ -403,62 +432,6 @@ class _NextAlarmSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final highContrast = MediaQuery.highContrastOf(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: highContrast ? kBrandSurface : null,
-        gradient: highContrast
-            ? null
-            : const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFAFFFFFF),
-                  Color(0xC2CCF5EB),
-                  Color(0x9FB2D9FB),
-                ],
-                stops: [0, .56, 1],
-              ),
-        boxShadow: highContrast ? null : kShadowSoft,
-        borderRadius: BorderRadius.circular(kRadiusLg),
-        border: Border.all(
-          color: highContrast ? kBrandTextSecondary : Colors.white,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(kSpace4),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final trigger = alarm?.trigger;
-            // Reserve space for the longest date and countdown before
-            // showing the decorative dial. Text always takes priority.
-            if (trigger == null ||
-                empty ||
-                loading ||
-                error ||
-                highContrast ||
-                constraints.maxWidth <
-                    108 + MediaQuery.textScalerOf(context).scale(180) ||
-                MediaQuery.textScalerOf(context).scale(14) > 17) {
-              return _content();
-            }
-            return Row(
-              children: [
-                Expanded(child: _content()),
-                const SizedBox(width: kSpace2),
-                CustomPaint(
-                  size: const Size.square(100),
-                  painter: _AlarmDialPainter(trigger),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _content() {
     final heading = Semantics(
       header: true,
       child: const Text(
@@ -548,9 +521,9 @@ class _NextAlarmSummary extends StatelessWidget {
           time,
           style: const TextStyle(
             color: kBrandTextPrimary,
-            fontSize: 52,
+            fontSize: 56,
             letterSpacing: -1.4,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w400,
             fontFeatures: [FontFeature.tabularFigures()],
             height: 1.1,
           ),
@@ -569,97 +542,6 @@ class _NextAlarmSummary extends StatelessWidget {
   }
 }
 
-/// A static glass dial showing the scheduled trigger, never the current time.
-class _AlarmDialPainter extends CustomPainter {
-  const _AlarmDialPainter(this.trigger);
-
-  final DateTime trigger;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final bounds = Offset.zero & size;
-    final paint = Paint();
-    canvas.drawCircle(
-      center,
-      49,
-      paint
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.white, Color(0x6091C6D5), Color(0xEEFFFFFF)],
-        ).createShader(bounds),
-    );
-    canvas.drawCircle(
-      center,
-      46,
-      paint
-        ..shader = const RadialGradient(
-          center: Alignment(.35, .5),
-          radius: .85,
-          colors: [Color(0xFFEEFFFB), Color(0xFFB1E5E7), Color(0xFF87BDCF)],
-        ).createShader(bounds),
-    );
-
-    canvas.drawArc(
-      bounds.deflate(2),
-      math.pi * 1.06,
-      math.pi * .57,
-      false,
-      paint
-        ..shader = null
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round
-        ..color = Colors.white,
-    );
-
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    paint.style = PaintingStyle.fill;
-    for (var i = 0; i < 60; i++) {
-      final major = i % 5 == 0;
-      paint
-        ..color = major ? kBrandCopper : const Color(0x66528C9C)
-        ..strokeWidth = major ? 1.8 : .9;
-      canvas.drawLine(
-        Offset(0, major ? -35 : -39),
-        const Offset(0, -41),
-        paint,
-      );
-      canvas.rotate(math.pi / 30);
-    }
-
-    void hand(double turns, double length, double width, Color color) {
-      canvas.save();
-      canvas.rotate(turns * 2 * math.pi);
-      canvas.drawLine(
-        Offset.zero,
-        Offset(0, -length),
-        paint
-          ..strokeWidth = width
-          ..color = color,
-      );
-      canvas.restore();
-    }
-
-    hand(
-      (trigger.hour % 12 + trigger.minute / 60) / 12,
-      22,
-      4,
-      kBrandTextPrimary,
-    );
-    hand(trigger.minute / 60, 32, 2.5, kBrandCopperDeep);
-    canvas.drawCircle(Offset.zero, 4, paint..color = kBrandCopperDeep);
-    canvas.drawCircle(Offset.zero, 1.7, paint..color = Colors.white);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_AlarmDialPainter oldDelegate) =>
-      trigger != oldDelegate.trigger;
-}
-
 class _DayDetail extends StatelessWidget {
   const _DayDetail({required this.icon, required this.text});
 
@@ -667,21 +549,29 @@ class _DayDetail extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 14, color: kBrandTextSecondary),
-      const SizedBox(width: kSpace1),
-      Flexible(
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: kBrandTextSecondary,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: const Color(0x70FFFFFF),
+      borderRadius: BorderRadius.circular(kRadiusPill),
+      border: Border.all(color: Colors.white),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: kBrandTextSecondary),
+        const SizedBox(width: kSpace1),
+        Flexible(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: kBrandTextSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }

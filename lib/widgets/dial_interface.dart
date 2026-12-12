@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import 'content_surface.dart';
+import 'home_glass_background.dart';
 
 const kDialFace = Color(0xFFF5FCFF);
 const kDialLight = Color(0xFF132D38);
 const kDialMark = Color(0xFF166472);
 const kDialScreenPadding = EdgeInsets.fromLTRB(
-  kSpace5, kSpace3, kSpace5, kSpace6,
+  kSpace5,
+  kSpace3,
+  kSpace5,
+  kSpace6,
 );
 
 class DialHeading extends StatelessWidget {
@@ -26,7 +31,7 @@ class DialHeading extends StatelessWidget {
             title,
             style: const TextStyle(
               fontSize: 24,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: kBrandTextPrimary,
             ),
           ),
@@ -49,17 +54,7 @@ class DialPlate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFFFFF), kDialFace, Color(0xFFDDF3F3)],
-        ),
-        borderRadius: BorderRadius.circular(kRadiusLg),
-        border: Border.all(color: const Color(0xFFB8D8E1)),
-        boxShadow: kShadowRaised,
-      ),
+    return GlassPanel(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(kSpace5, kSpace3, kSpace5, kSpace3),
         child: Column(
@@ -127,9 +122,8 @@ class DialReadout extends StatelessWidget {
     value,
     textAlign: alignment,
     style: TextStyle(
-      fontFamily: 'monospace',
       fontSize: size,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w400,
       fontFeatures: const [FontFeature.tabularFigures()],
       color: color,
       height: 1.12,
@@ -217,8 +211,7 @@ class DialLockLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF1F7F8),
+    return WaterScaffold(
       body: SafeArea(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,

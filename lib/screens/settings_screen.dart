@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/schedule_provider.dart';
+import '../providers/water_motion.dart';
 import '../models/week_schedule.dart';
 import '../services/alarm_notification_service.dart';
 import '../services/holiday_service.dart';
@@ -63,6 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final motion = context.watch<WaterMotion?>();
     return Scaffold(
       body: SafeArea(
         child: Consumer<ScheduleProvider>(
@@ -98,6 +100,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: kSpace4),
+                  if (WaterMotion.supported && motion != null) ...[
+                    _Card(
+                      title: '外观',
+                      child: _SwitchTile(
+                        label: '重力水纹',
+                        subtitle:
+                            MediaQuery.disableAnimationsOf(context) ||
+                                MediaQuery.highContrastOf(context)
+                            ? '已按系统辅助功能设置暂停'
+                            : '倾斜手机，背景水纹随之轻摆',
+                        value: motion.enabled,
+                        onChanged: motion.setEnabled,
+                      ),
+                    ),
+                    const SizedBox(height: kSpace4),
+                  ],
                   _buildTroubleshootingSection(context),
                   const SizedBox(height: kSpace4),
                   if (!kIsWeb &&

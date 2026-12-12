@@ -59,7 +59,7 @@ class TimerPresets extends StatelessWidget {
     final matches = currentDuration == duration;
     final highContrast = MediaQuery.highContrastOf(context);
     final ink = highContrast ? kBrandTextPrimary : kBrandCopperDeep;
-    final surface = highContrast ? kBrandSurface : const Color(0xEDF4FCFE);
+    final surface = highContrast ? kBrandSurface : const Color(0x80FFFFFF);
 
     return MergeSemantics(
       child: Semantics(
@@ -69,7 +69,7 @@ class TimerPresets extends StatelessWidget {
             foregroundColor: ink,
             backgroundColor: matches ? const Color(0xFFC6EEE4) : surface,
             side: BorderSide(
-              color: matches || highContrast ? ink : const Color(0xFF587F88),
+              color: matches || highContrast ? ink : const Color(0xE6FFFFFF),
               width: matches ? 2 : 1,
             ),
             minimumSize: const Size(48, 48),

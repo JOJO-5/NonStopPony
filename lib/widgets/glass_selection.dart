@@ -15,8 +15,8 @@ class GlassSelection extends StatelessWidget {
     if (contrast || !ui.ImageFilter.isShaderFilterSupported) {
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(0xFFC6EEE7),
-          borderRadius: BorderRadius.circular(20),
+          color: const Color(0xFFE4F4FF),
+          borderRadius: BorderRadius.circular(28),
           border: Border.all(
             color: contrast ? const Color(0xFF226D79) : const Color(0xF2FFFFFF),
           ),
@@ -28,11 +28,11 @@ class GlassSelection extends StatelessWidget {
     return GlassContainer(
       quality: GlassQuality.premium,
       useOwnLayer: true,
-      shape: const LiquidRoundedSuperellipse(borderRadius: 20),
+      shape: const LiquidRoundedSuperellipse(borderRadius: 28),
       settings: LiquidGlassSettings(
         bodyMode: GlassBodyMode.clear,
         glassColor: const Color(
-          0xFF9DE4DA,
+          0xFFE9F6FF,
         ).withValues(alpha: 0.58 - travel * 0.27),
         thickness: 16 + travel * 6,
         blur: 0,

@@ -1,3 +1,5 @@
+import '../widgets/content_surface.dart';
+import '../widgets/home_glass_background.dart';
 import 'package:flutter/material.dart';
 import '../app.dart';
 
@@ -154,11 +156,10 @@ class _AboutScreenState extends State<AboutScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: kBrandWarmBg,
+    return WaterScaffold(
       appBar: AppBar(
         title: const Text('关于'),
-        backgroundColor: kBrandWarmBg,
+        backgroundColor: Colors.transparent,
         foregroundColor: kBrandTextPrimary,
         elevation: 0,
       ),
@@ -347,11 +348,8 @@ class _StoryCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(kSpace5),
-      decoration: BoxDecoration(
-        color: kBrandSurface,
-        borderRadius: BorderRadius.circular(kRadiusLg),
-        border: Border.all(color: kBrandOutlineVariant, width: 0.5),
-        boxShadow: kShadowSoft,
+      decoration: contentSurfaceDecoration(
+        context, radius: kRadiusLg, borderWidth: 1,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

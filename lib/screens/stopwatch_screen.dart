@@ -1,3 +1,4 @@
+import '../widgets/content_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/stopwatch_provider.dart';
@@ -128,7 +129,10 @@ class _LapList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (laps.isEmpty) {
-      return Center(
+      return Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(kSpace4),
+        decoration: contentSurfaceDecoration(context, radius: kRadiusLg, borderWidth: 1),
         child: Text(
           isIdle ? '点击「开始」开始计时' : '计次记录将显示在这里',
           style: const TextStyle(fontSize: 14, color: kBrandTextSecondary),
@@ -137,11 +141,8 @@ class _LapList extends StatelessWidget {
     }
 
     return Container(
-      decoration: BoxDecoration(
-        color: kBrandSurface,
-        borderRadius: BorderRadius.circular(kRadiusLg),
-        border: Border.all(color: kBrandOutlineVariant, width: 0.5),
-        boxShadow: kShadowSoft,
+      decoration: contentSurfaceDecoration(
+        context, radius: kRadiusLg, borderWidth: 1,
       ),
       child: ListView.separated(
         primary: false,
@@ -235,6 +236,14 @@ class _ControlButtons extends StatelessWidget {
         ),
       ],
     };
-    return Wrap(spacing: kSpace3, runSpacing: kSpace3, children: actions);
+    if (actions.length == 1) {
+      return SizedBox(width: double.infinity, child: actions.single);
+    }
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: kSpace3,
+      runSpacing: kSpace3,
+      children: actions,
+    );
   }
 }

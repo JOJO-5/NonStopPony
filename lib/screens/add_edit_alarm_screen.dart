@@ -1,3 +1,4 @@
+import '../widgets/home_glass_background.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -130,13 +131,12 @@ class _AddEditAlarmScreenState extends State<AddEditAlarmScreen> {
     final timeStr =
         '${_hour.toString().padLeft(2, '0')}:${_minute.toString().padLeft(2, '0')}';
 
-    return Scaffold(
-      backgroundColor: kBrandWarmBg,
+    return WaterScaffold(
       appBar: AppBar(
         title: Text(
           _isEditing ? '\u7f16\u8f91\u95f9\u949f' : '\u65b0\u5efa\u95f9\u949f',
         ),
-        backgroundColor: kBrandWarmBg,
+        backgroundColor: Colors.transparent,
         foregroundColor: kBrandTextPrimary,
         elevation: 0,
       ),
@@ -576,11 +576,8 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(kSpace5),
-      decoration: BoxDecoration(
-        color: kBrandSurface,
-        borderRadius: BorderRadius.circular(kRadiusLg),
-        border: Border.all(color: kBrandOutlineVariant, width: 0.5),
-        boxShadow: kShadowSoft,
+      decoration: contentSurfaceDecoration(
+        context, radius: kRadiusLg, borderWidth: 1,
       ),
       child: child,
     );

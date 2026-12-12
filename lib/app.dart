@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'providers/water_motion.dart';
 import 'screens/home_screen.dart';
 import 'screens/alarm_fullscreen_screen.dart';
 import 'screens/timer_fullscreen_screen.dart';
@@ -11,7 +12,7 @@ import 'services/alarm_notification_service.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Display version shared by settings and the about page.
-const kAppVersion = 'v2.0.11';
+const kAppVersion = 'v2.0.12';
 
 // Core brand colors
 const kBrandCopper = Color(0xFF226D79);
@@ -120,6 +121,7 @@ class AlarmClockApp extends StatelessWidget {
     );
 
     return MaterialApp(
+      builder: (context, child) => WaterMotionScope(child: child!),
       title: '\u6218\u9a6c\u95f9\u949f',
       debugShowCheckedModeBanner: false,
       navigatorKey: alarmNavigatorKey,
@@ -242,10 +244,11 @@ class AlarmClockApp extends StatelessWidget {
           ),
           trackColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? kBrandCopper
-                : kBrandOutline.withValues(alpha: 0.45),
+                ? const Color(0xFF00AF65)
+                : const Color(0x66536D83),
           ),
-          trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+          trackOutlineColor: WidgetStateProperty.all(const Color(0xBBFFFFFF)),
+          trackOutlineWidth: WidgetStateProperty.all(1),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,

@@ -203,7 +203,7 @@ class _Wheel extends StatelessWidget {
                 fontSize: 22,
                 fontWeight: FontWeight.w500,
                 color: kBrandTextPrimary,
-                fontFamily: 'monospace',
+                fontFeatures: const [FontFeature.tabularFigures()],
                 letterSpacing: -0.5,
               ),
             ),

@@ -119,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen>
     final bottomInset = MediaQuery.paddingOf(context).bottom + kSpace2;
     final bottomDockSurface = BoxDecoration(
       color: contrast ? kBrandSurface : null,
-      borderRadius: BorderRadius.circular(kRadiusXl),
+      borderRadius: BorderRadius.circular(kRadiusPill),
       border: Border.all(
         color: contrast ? kBrandTextSecondary : const Color(0xE6FFFFFF),
       ),
@@ -166,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen>
                   decoration: bottomDockSurface,
                   child: Material(
                     type: MaterialType.transparency,
-                    borderRadius: BorderRadius.circular(kRadiusXl),
+                    borderRadius: BorderRadius.circular(kRadiusPill),
                     clipBehavior: Clip.antiAlias,
                     child: LayoutBuilder(
                       builder: (context, constraints) {
@@ -200,8 +200,8 @@ class _HomeScreenState extends State<HomeScreen>
                                             begin: Alignment.topCenter,
                                             end: Alignment.bottomCenter,
                                             colors: [
-                                              Color(0x8CFFFFFF),
-                                              Color(0x16F4FEFF),
+                                              Color(0x99FFFFFF),
+                                              Color(0x55F4FEFF),
                                             ],
                                           ),
                                         ),
