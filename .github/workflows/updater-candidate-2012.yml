@@ -1,0 +1,122 @@
+name: Signed updater 2.0.10 candidate verification
+on:
+  push:
+    branches: [verify/updater-candidate-2012]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          cache: true
+      - name: Use upstream Gradle distribution on runner
+        run: sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
+      - name: Resolve the committed dependency versions from pub.dev
+        run: sed -i 's@https://pub.flutter-io.cn@https://pub.dev@g' pubspec.lock
+      - name: Prefer the Google-hosted Maven Central mirror on this runner
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven { url = uri(mirror) }
+              settings.pluginManagement.repositories.gradlePluginPortal()
+              settings.dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.maven { url = uri(mirror) }
+              if (project.rootProject.name != 'gradle' && project.rootProject.projectDir.name != 'gradle') project.repositories.maven { url = uri(mirror) }
+          }
+          GRADLE
+      - name: Use the Maven Central mirror for project dependencies on this runner
+        run: sed -i 's@mavenCentral()@maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }@g' android/settings.gradle.kts android/build.gradle.kts
+      - run: flutter pub get
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - name: Build the official-signature candidate
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=20000 -Dorg.gradle.internal.http.socketTimeout=30000"
+        run: |
+          set -eu
+          : "${KEYSTORE_BASE64:?}" "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          umask 077
+          trap 'rm -f android/key.properties android/app/release.keystore' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+          printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+          version="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
+          grep -qFx "const kAppVersion = 'v$version';" <(tr -d '\r' < lib/app.dart)
+          flutter build apk --release --obfuscate --split-debug-info=build/debug-info --split-per-abi --target-platform android-arm64,android-x64 --no-pub
+      - name: Verify published baseline and encrypted candidate delivery
+        run: |
+          set -eu
+          mkdir -p apk evidence encrypted
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$tools/apksigner" ]; then
+            sdkmanager 'build-tools;35.0.0'
+          fi
+          for abi in arm64-v8a x86_64; do
+            curl -fsSL --retry 3 "https://github.com/JOJO-5/NonStopPony/releases/download/v2.0.9%2B2011/app-$abi-release.apk" -o "apk/baseline-$abi.apk"
+            if [ "$abi" = arm64-v8a ]; then
+              digest=37b47128e430085f2d0359678de83919a75787641df6a8f160247078acbff1d6
+              prior=4011
+              next=4012
+            else
+              digest=9f85bde92664837b73c2f7c324633c571fcde926b5fededb9179bfd4e742688e
+              prior=6011
+              next=6012
+            fi
+            printf '%s  %s\n' "$digest" "apk/baseline-$abi.apk" | sha256sum -c -
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "apk/candidate-$abi.apk"
+            for variant in baseline candidate; do
+              file="apk/$variant-$abi.apk"
+              code="$prior"; name=2.0.9
+              if [ "$variant" = candidate ]; then code="$next"; name=2.0.10; fi
+              "$tools/aapt" dump badging "$file" > "evidence/$variant-$abi.txt"
+              grep -F "package: name='com.example.alarm_clock' versionCode='$code' versionName='$name'" "evidence/$variant-$abi.txt"
+              unzip -Z1 "$file" | grep -Fx "lib/$abi/libflutter.so"
+              "$tools/apksigner" verify --print-certs "$file" | sed -n '/certificate SHA-256 digest:/p' > "evidence/$variant-$abi-cert.txt"
+              test -s "evidence/$variant-$abi-cert.txt"
+            done
+            cmp "evidence/baseline-$abi-cert.txt" "evidence/candidate-$abi-cert.txt"
+            openssl cms -encrypt -binary -aes-256-gcm -in "apk/candidate-$abi.apk" -outform DER -out "encrypted/candidate-$abi.apk.cms" .github/acceptance/updater-recipient.pem
+          done
+          (cd apk; sha256sum candidate-*.apk) > evidence/candidate-sha256.txt
+          git rev-parse HEAD^ > evidence/source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater-2012-encrypted
+          path: encrypted/*.cms
+          if-no-files-found: error
+      - run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
+        timeout-minutes: 14
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: Nexus 5X
+          cores: 4
+          ram-size: 3072M
+          emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
+          disable-animations: true
+          script: python3 -u .github/acceptance/updater-candidate-2012.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: updater-2012-verification
+          path: evidence/
