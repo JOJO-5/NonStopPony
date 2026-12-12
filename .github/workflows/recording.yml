@@ -58,6 +58,8 @@ jobs:
           api['install']('before')
           timer()
           capture('00-before-timer')
+          # Independently generated debug signing keys need not match.
+          adb('uninstall',api['PACKAGE'])
           api['install']('after')
           timer()
           capture('01-after-timer')
