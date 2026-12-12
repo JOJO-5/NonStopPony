@@ -1,0 +1,97 @@
+name: Frosted interaction recording
+on:
+  push:
+    branches: [verify/frosted-interaction-recording]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recording:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 95c490acb83897a6d3daab21c377bc94ab88128a
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48917387627
+          name: NonStopPony-frosted-content-surfaces-x86_64
+          path: preview-apk
+      - name: Verify APK and prepare the interaction sequence
+        run: |
+          test "$(cat preview-apk/SOURCE_COMMIT)" = 95c490acb83897a6d3daab21c377bc94ab88128a
+          echo '949b3add23ea676f09b2c19b9e9b525cacc7eafb1c7d6b4b0501007e47fd26ac  preview-apk/app-debug.apk' | sha256sum -c -
+          sudo chmod a+rw /dev/kvm
+          mkdir -p verify-apks preview
+          cp preview-apk/app-debug.apk verify-apks/after.apk
+          python3 -m pip install --disable-pip-version-check Pillow
+          cat > record.py <<'PY'
+          import runpy, time, subprocess
+          from pathlib import Path
+          api = runpy.run_path('.github/acceptance/frosted-content-surfaces.py')
+          shell, capture = api['shell'], api['capture']
+          for cmd in ('wm size 780x1688', 'wm density 320', 'settings put system font_scale 1.0',
+                      'input keyevent 224', 'wm dismiss-keyguard', 'svc wifi disable',
+                      'svc data disable', 'cmd connectivity airplane-mode enable'):
+              shell(*cmd.split())
+          api['install']('after')
+          api['set_up_alarms']()
+          capture('home')
+          for x in (243,390,535,681,96):
+              shell('input','tap',str(x),'1528')
+              time.sleep(2.3)
+          capture('ready')
+          shell('settings','put','system','show_touches','1')
+          movie = '/sdcard/review.mp4'
+          start = time.monotonic()
+          rec=subprocess.Popen(['adb','shell','screenrecord','--size','780x1688','--bit-rate','5000000','--time-limit','39',movie])
+          steps = [(2,'schedule','tap 243 1524'),(5,'scroll-weeks','swipe 395 1190 395 810 440'),
+                   (7,'open-week','tap 340 900'),(10,'dismiss','keyevent 4'),
+                   (12,'timer','tap 390 1524'),(15,'minutes','swipe 388 786 388 595 510'),
+                   (18,'15-min','tap 118 1175'),(21,'stopwatch','tap 535 1524'),
+                   (24,'settings','tap 681 1524'),(27,'scroll-settings','swipe 401 1200 401 500 590'),
+                   (31,'home','tap 96 1524')]
+          try:
+              with open('preview/events.tsv','w') as f:
+                  for t,name,command in steps:
+                      time.sleep(max(0,start+t-time.monotonic()))
+                      assert rec.poll() is None, 'Recorder exited early'
+                      print(round(time.monotonic()-start,3),name,command,sep='\t',file=f,flush=True)
+                      shell('input', *command.split())
+                  time.sleep(max(0,start+35-time.monotonic()))
+          finally:
+              if rec.poll() is None:
+                  subprocess.run(['adb','shell','pkill','-2','-x','screenrecord'],check=False)
+              rec.wait(timeout=45)
+              subprocess.run(['adb','pull',movie,'preview/interaction.mp4'],check=True)
+              lines=api['render_log']('renderer').splitlines()
+              keys=('Impeller rendering backend','RenderFlex overflowed','FATAL EXCEPTION','EXCEPTION CAUGHT BY')
+              Path('preview/status.txt').write_text(''.join(f'{k}: {sum(k in l for l in lines)}\n' for k in keys))
+          capture('return-home')
+          PY
+      - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
+        timeout-minutes: 13
+        env:
+          ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL: '5'
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: Nexus 5X
+          cores: 4
+          ram-size: 3072M
+          emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
+          disable-animations: false
+          script: python3 -u record.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frosted-interaction-95c490ac
+          path: |
+            preview/*.png
+            preview/events.tsv
+            preview/status.txt
+            preview/interaction.mp4
