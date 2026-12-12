@@ -84,17 +84,17 @@ class _AmbientGlassPainter extends CustomPainter {
     RadialGradient(
       center: Alignment(1.12, -.86),
       radius: 1.05,
-      colors: [Color(0xADBDDFF7), Color(0x00BDDFF7)],
+      colors: [Color(0xB8A9D5F8), Color(0x00A9D5F8)],
     ),
     RadialGradient(
       center: Alignment(-1.16, .52),
       radius: 1.18,
-      colors: [Color(0xB5AFE7D9), Color(0x00AFE7D9)],
+      colors: [Color(0xB59BE3D6), Color(0x009BE3D6)],
     ),
     RadialGradient(
       center: Alignment(1.08, 1.08),
       radius: .94,
-      colors: [Color(0x80BCCFF1), Color(0x00BCCFF1)],
+      colors: [Color(0x91B1C9F2), Color(0x00B1C9F2)],
     ),
   ];
 

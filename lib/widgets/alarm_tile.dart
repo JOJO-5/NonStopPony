@@ -24,13 +24,10 @@ class AlarmTile extends StatelessWidget {
     final isActive = alarm.isEnabled;
 
     return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: kSpace5,
-        vertical: kSpace1,
-      ),
+      margin: const EdgeInsets.symmetric(horizontal: kSpace5, vertical: 5),
       decoration: contentSurfaceDecoration(
         context,
-        radius: kRadiusMd,
+        radius: kRadiusLg,
         borderWidth: 1,
         fallbackBorder: MediaQuery.highContrastOf(context)
             ? kBrandTextSecondary
@@ -38,12 +35,12 @@ class AlarmTile extends StatelessWidget {
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(kRadiusMd),
+        borderRadius: BorderRadius.circular(kRadiusLg),
         child: Semantics(
           onTapHint: '编辑闹钟',
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(kRadiusMd),
+            borderRadius: BorderRadius.circular(kRadiusLg),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 kSpace4,
@@ -76,7 +73,7 @@ class AlarmTile extends StatelessWidget {
                           isActive ? '已开启' : '已停用',
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                             color: isActive
                                 ? kBrandCopperDeep
                                 : kBrandTextSecondary,
@@ -140,7 +137,8 @@ class _TimeDisplay extends StatelessWidget {
           style: TextStyle(
             color: alarm.isEnabled ? kBrandTextPrimary : kBrandTextMuted,
             fontSize: 32,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
+            letterSpacing: -0.6,
             fontFeatures: const [FontFeature.tabularFigures()],
             height: 1.15,
           ),
@@ -173,8 +171,7 @@ class _MetaRow extends StatelessWidget {
       badges.add(
         _Badge(
           text: repeatText,
-          outlined: true,
-          color: alarm.isEnabled ? null : kBrandTextMuted,
+          color: alarm.isEnabled ? kBrandCopperDeep : kBrandTextMuted,
         ),
       );
     }
@@ -262,7 +259,7 @@ class _Badge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: outlined ? null : c.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(kRadiusPill),
         border: outlined
             ? Border.all(color: c.withValues(alpha: 0.35), width: 0.5)
             : null,

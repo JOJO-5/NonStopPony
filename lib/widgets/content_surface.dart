@@ -24,8 +24,8 @@ BoxDecoration contentSurfaceDecoration(
         ? const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xF5FFFFFF), Color(0xBFFFFFFF), Color(0x92F4FBFF)],
-            stops: [0, 0.32, 1],
+            colors: [Color(0xFAFFFFFF), Color(0xCCFFFFFF), Color(0x80F1FCFF)],
+            stops: [0, 0.46, 1],
           )
         : null,
     borderRadius: BorderRadius.circular(radius),
@@ -36,8 +36,9 @@ BoxDecoration contentSurfaceDecoration(
     boxShadow: frosted
         ? const [
             BoxShadow(
-              color: Color(0x10205066),
-              blurRadius: 14,
+              color: Color(0x14205066),
+              blurRadius: 18,
+              spreadRadius: -3,
               offset: Offset(0, 4),
             ),
           ]
