@@ -105,6 +105,7 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         const DialHeading('常用时长'),
         const SizedBox(height: kSpace2),
         TimerPresets(
+          currentDuration: _pickedDuration,
           onSelected: (d) {
             setState(() => _pickedDuration = d);
             provider.setDuration(d.inSeconds);
