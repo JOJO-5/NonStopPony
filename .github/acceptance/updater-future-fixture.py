@@ -46,6 +46,7 @@ def main():
     assert ui.code()==6012
     ui.shell('wm','size','720x1280')
     ui.shell('wm','density','280')
+    ui.shell('dumpsys','deviceidle','whitelist','+'+ui.pkg)
     ui.home()
     assert ui.press('设置',[ui.pkg])
     assert ui.scroll_to('检查更新')
@@ -83,3 +84,5 @@ with ThreadingHTTPServer(('127.0.0.1',8765),Fixture) as server:
         main()
     finally:
         ui.capture('finally')
+        (ui.out/'fixture-log.txt').write_text(ui.run(
+            'adb','logcat','-d','-v','threadtime','flutter:I','AndroidRuntime:E','ActivityTaskManager:I','*:S'))
