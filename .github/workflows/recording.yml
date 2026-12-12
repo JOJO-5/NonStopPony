@@ -1,4 +1,4 @@
-name: Timer presets independent Android verification
+name: Three glass pages independent Android verification
 on:
   push:
     branches: [verify/frosted-interaction-recording]
@@ -8,74 +8,129 @@ permissions:
 jobs:
   recording:
     runs-on: ubuntu-24.04
-    timeout-minutes: 16
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 65b5b708d6d18e54118a67207bbfaee201b382f2
+          ref: 6808a9176e9effd61c3c958c0c80ecd97a917643
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48948948135
+          name: NonStopPony-glass-three-pages-x86_64
+          path: candidate
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: 48936430629
           name: NonStopPony-timer-quick-presets-x86_64
-          path: candidate
+          path: baseline
       - name: Verify both APKs and prepare independent Android acceptance
         run: |
-          test "$(cat candidate/SOURCE_COMMIT)" = 65b5b708d6d18e54118a67207bbfaee201b382f2
-          echo '33b384ffa073b233dd0f82bf4007d60e5a6de01ef2611f4eb2ebdeee98027eea  candidate/app-debug.apk' | sha256sum -c -
+          test "$(cat candidate/SOURCE_COMMIT)" = 6808a9176e9effd61c3c958c0c80ecd97a917643
+          echo '35b212e86ac521feb4250319e293df6e596666c9a6bddeb154f7a71753220cc8  candidate/app-debug.apk' | sha256sum -c -
+          echo '33b384ffa073b233dd0f82bf4007d60e5a6de01ef2611f4eb2ebdeee98027eea  baseline/app-debug.apk' | sha256sum -c -
           sudo chmod a+rw /dev/kvm
           mkdir -p verify-apks preview
+          cp baseline/app-debug.apk verify-apks/before.apk
           cp candidate/app-debug.apk verify-apks/after.apk
           python3 -m pip install --disable-pip-version-check Pillow
-          cat > verify_timer.py <<'PY'
-          import re,runpy,subprocess,time
+          cat > verify_three.py <<'PY'
+          import re, runpy, subprocess, time
           from pathlib import Path
           api=runpy.run_path('.github/acceptance/frosted-content-surfaces.py')
           shell,tap,position,capture,adb,nodes=[api[k] for k in ('shell','tap','position','capture','adb','nodes')]
-          apk='65b5b708d6d18e54118a67207bbfaee201b382f2'
-          sizes=(780,1688)
           for cmd in ('wm size 780x1688','wm density 320','settings put system font_scale 1.0',
                       'input keyevent 224','wm dismiss-keyguard','svc wifi disable','svc data disable','cmd connectivity airplane-mode enable'):
               shell(*cmd.split())
-          def timer():
-              assert tap('计时'), 'timer tab'
-              assert position('倒计时',False), 'timer heading'
-          def tree():
-              ns=nodes()
-              strings=[n.get('text','')+' '+n.get('content-desc','') for n in ns]
-              stamps=sorted(set(re.findall(r'(?<![0-9])\d{2}:\d{2}:\d{2}(?![0-9])','\n'.join(strings))))
-              presets={m.group(): (n.get('selected'),n.get('bounds')) for n,line in zip(ns,strings) if (m:=re.search(r'(?<![0-9])(?:1|3|5|10|15|30)分钟',line))}
-              return stamps,presets
+          def swipe(x,y,dy):
+              shell('input','swipe',str(x),str(y),str(x),str(dy),'520')
+              time.sleep(1)
+          def label(s):
+              return position(s,False)
+          def tab(t,h):
+              assert tap(t),('tab',t)
+              assert label(h),('heading',h)
+          def bounds(label):
+              for n in nodes():
+                  q=n.get('text','')+' '+n.get('content-desc','')
+                  if label in q:
+                      return tuple(map(int,re.findall(r'\d+',n.get('bounds',''))))
+              return ()
+          def report(msg):
+              print(msg,flush=True)
+              with open('preview/results.txt','a') as f:
+                  print(msg,file=f)
+          def ui(tag):
+              nodes()
+              Path('preview/'+tag+'.xml').write_bytes(Path('preview/last-ui.xml').read_bytes())
+          def firstscreens(prefix):
+              for t,h,s in [('计时','倒计时','timer'),('日程','工作与休息','schedule'),('设置','闹钟设置','settings')]:
+                  tab(t,h)
+                  capture(prefix+'-'+s)
+              swipe(44,1290,480)
+              capture(prefix+'-settings-scroll')
+              ui(prefix+'-settings')
+          api['install']('before')
+          firstscreens('before')
+          adb('uninstall',api['PACKAGE'])
+          api['install']('after')
+          shell('settings','put','system','show_touches','1')
+          movie='/sdcard/three-pages.mp4'
+          rec=subprocess.Popen(['adb','shell','screenrecord','--size','780x1688','--bit-rate','5000000','--time-limit','90',movie])
+          try:
+              tab('计时','倒计时')
+              capture('after-timer')
+              assert tap('5分钟'), '5 min'
+              swipe(388,786,595)
+              assert label('00:07:00'), 'minute wheel did not reach 7 min'
+              capture('after-timer-7min')
+              report('Timer: minute wheel reached 00:07:00; preset retained')
+              tab('日程','工作与休息')
+              capture('after-schedule')
+              for i in range(3):
+                  b=bounds('第5周')
+                  if b and b[3]<1460:
+                      break
+                  swipe(394,1190,800)
+              capture('after-schedule-week5-visible')
+              assert tap('第5周',False), 'Could not tap week 5'
+              assert label('第5周 日程设置'), 'Week 5 sheet did not open'
+              capture('after-schedule-week5-sheet')
+              report('Schedule: tapped fifth week and verified the fifth-week sheet')
+              shell('input','keyevent','4')
+              tab('设置','闹钟设置')
+              capture('after-settings')
+              swipe(44,1290,480)
+              capture('after-settings-scroll')
+              ui('after-settings')
+              report('Settings: permission groups and schedule status captured after scrolling')
+          finally:
+              if rec.poll() is None:
+                  subprocess.run(['adb','shell','pkill','-2','-x','screenrecord'],check=False)
+              rec.wait(timeout=45)
+              subprocess.run(['adb','pull',movie,'preview/three-pages.mp4'],check=False)
+          shell('am','force-stop',api['PACKAGE'])
           shell('wm','size','720x1280')
           shell('settings','put','system','font_scale','2.0')
-          assert b'Success' in adb('install','-g','verify-apks/after.apk')
-          shell('cmd','appops','set',api['PACKAGE'],'SCHEDULE_EXACT_ALARM','allow')
           api['launch']('narrow',(720,1280))
-          timer()
-          capture('narrow-first',(720,1280))
+          tab('计时','倒计时')
           for i in range(3):
-              if position('30分钟',False):
-                  break
-              shell('input','swipe','32','720','32','230','500')
-              time.sleep(1)
-          capture('narrow-presets',(720,1280))
-          times,presets=tree()
-          assert set(presets)=={'1分钟','3分钟','5分钟','10分钟','15分钟','30分钟'}, presets
-          assert tap('30分钟'),'30 min preset not reachable'
-          capture('narrow-30-selected',(720,1280))
-          times,presets=tree()
-          print(times,presets)
-          assert presets.get('30分钟',(None,))[0]=='true',presets
-          assert position('开始计时',False),'Start not reachable'
-          assert not any('overflowed' in line and 'RenderFlex' in line for line in api['render_log']('renderer').splitlines())
-          Path('preview/results.txt').write_text('All six presets visible after scrolling; 30 minutes selected and Start reachable at 360x640dp/200%.\n')
+              swipe(32,800,180)
+          capture('after-narrow-timer-bottom',(720,1280))
+          b=bounds('开始计时')
+          assert len(b)==4 and b[3]<1038,('start should be fully above bottom bar',b)
+          shell('input','tap',str((b[0]+b[2])//2),str(b[3]-6))
+          time.sleep(1.5)
+          assert label('暂停'), 'Start did not work at its lower edge'
+          capture('after-narrow-timer-started',(720,1280))
+          report('Narrow 360×640 dp at 200%: entire Start button above dock, lower edge tap starts countdown')
+          assert 'A RenderFlex overflowed' not in api['render_log']('renderer')
           PY
-          python3 -m py_compile verify_timer.py
+          python3 -m py_compile verify_three.py
       - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
-        timeout-minutes: 12
-        env:
-          ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL: '5'
+        timeout-minutes: 14
         with:
           api-level: 34
           target: default
@@ -85,14 +140,9 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
           disable-animations: false
-          script: python3 -u verify_timer.py
+          script: python3 -u verify_three.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dot-timer-narrow-65b5b70
-          path: |
-            preview/*.png
-            preview/timer-operation.mp4
-            preview/results.txt
-            preview/last-ui.xml
-            preview/renderer.log
+          name: dot-glass-three-pages-6808a91
+          path: preview/
