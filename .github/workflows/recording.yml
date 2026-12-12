@@ -38,11 +38,21 @@ jobs:
                       'svc data disable', 'cmd connectivity airplane-mode enable'):
               shell(*cmd.split())
           api['install']('after')
-          api['set_up_alarms']()
+          # One fixture is enough: verify home again after saving before attempting recording.
+          tap, position = api['tap'], api['position']
+          assert tap('添加闹钟', False), 'Add test alarm'
+          if tap('一次性 · 响铃一次', False) and not tap('每天 · 周一至周日', False):
+              shell('input','keyevent','4')
+          assert tap('保存'), 'Save test alarm'
+          for attempt in range(5):
+              time.sleep(2)
+              if position('添加闹钟', False):
+                  break
+              if attempt == 1:
+                  api['launch']('fixture')
+          assert position('添加闹钟', False), 'Alarm home after saving'
+          print('Test alarm states:', api['fixture_labels']())
           capture('home')
-          for x in (243,390,535,681,96):
-              shell('input','tap',str(x),'1528')
-              time.sleep(2.3)
           capture('ready')
           shell('settings','put','system','show_touches','1')
           movie = '/sdcard/review.mp4'
