@@ -20,6 +20,7 @@ version: 2.0.8+2010
 
 environment:
   sdk: ^3.9.2
+  flutter: 3.41.9
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -34,6 +35,9 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  liquid_glass_widgets:
+    version: 1.28.0
+    hosted: https://pub.dev
   provider: ^6.1.5+1
   flutter_local_notifications: ^20.1.0
   sqflite: ^2.4.2
@@ -98,7 +102,6 @@ flutter:
   shaders:
     - shaders/glass_lens.frag
     - shaders/ice_rim.frag
-    - shaders/home_glass.frag
 
   assets:
     - assets/icon.png
