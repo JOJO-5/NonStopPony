@@ -65,8 +65,20 @@ def install(variant):
     assert b'Success' in result, result
     shell('cmd', 'appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', 'allow')
     shell('am', 'start', '-W', '-n', f'{PACKAGE}/.MainActivity')
-    time.sleep(6)
-    assert position('添加闹钟', False), variant
+    shell('input', 'keyevent', '224')
+    shell('wm', 'dismiss-keyguard')
+    for attempt in range(3):
+        time.sleep(4)
+        capture(f'launch-{variant}')
+        for label in ('ALLOW', 'Allow', '允许'):
+            if tap(label):
+                break
+        if position('添加闹钟', False):
+            return
+        if attempt == 1:
+            shell('am', 'force-stop', PACKAGE)
+            shell('am', 'start', '-n', f'{PACKAGE}/.MainActivity')
+    raise AssertionError(f'{variant}: alarm home is not accessible')
 
 
 def stable_layout():

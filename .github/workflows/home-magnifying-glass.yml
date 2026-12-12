@@ -16,53 +16,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - name: Reuse both APKs built at 3944329
+        uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.38.9'
-          cache: true
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
-      - name: Use the verified build mirrors on the runner
-        run: |
-          sed -i 's@mirrors.cloud.tencent.com/gradle@services.gradle.org/distributions@' android/gradle/wrapper/gradle-wrapper.properties
-          sed -i 's@https://pub.flutter-io.cn@https://pub.dev@g' pubspec.lock
-          sed -i '/maven.aliyun.com/d' android/build.gradle.kts android/settings.gradle.kts
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
-          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
-          beforeSettings { settings ->
-              settings.pluginManagement.repositories.maven { url = uri(mirror) }
-              settings.pluginManagement.repositories.gradlePluginPortal()
-              settings.dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
-          }
-          gradle.beforeProject { project ->
-              project.buildscript.repositories.maven { url = uri(mirror) }
-              if (project.rootProject.name != 'gradle' && project.rootProject.projectDir.name != 'gradle') project.repositories.maven { url = uri(mirror) }
-          }
-          GRADLE
-      - name: Build the x86_64 refraction-on and refraction-off APKs
-        timeout-minutes: 24
-        env:
-          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=20000 -Dorg.gradle.internal.http.socketTimeout=30000"
-        run: |
-          flutter pub get
-          mkdir comparison-apks
-          flutter build apk --debug --target-platform android-x64 --no-pub --verbose
-          cp build/app/outputs/flutter-apk/app-debug.apk comparison-apks/app-debug.apk
-          flutter build apk --debug --target-platform android-x64 --no-pub --dart-define=NSP_DISABLE_HOME_REFRACTION=true
-          cp build/app/outputs/flutter-apk/app-debug.apk comparison-apks/refraction-off.apk
-          cd comparison-apks
-          sha256sum app-debug.apk refraction-off.apk | tee SHA256SUMS
-          printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
-      - uses: actions/upload-artifact@v4
-        with:
+          github-token: ${{ github.token }}
+          run-id: 48901495011
           name: NonStopPony-home-magnifying-glass-x86_64
-          path: comparison-apks/
+          path: comparison-apks
       - name: Fetch the rejected baseline at 864f7a3
         uses: actions/download-artifact@v4
         with:
@@ -77,6 +37,7 @@ jobs:
         run: |
           (cd previous-apk && sha256sum -c SHA256SUMS)
           (cd comparison-apks && sha256sum -c SHA256SUMS)
+          test "$(cat comparison-apks/SOURCE_COMMIT)" = 39443298ddf577be79b48e6afe8e8b0c21c273dd
           test "$(cat previous-apk/SOURCE_COMMIT)" = 864f7a3702070664d395597b7634e1f8d3360b2d
           sudo chmod a+rw /dev/kvm
           mkdir verify-apks
@@ -105,7 +66,7 @@ jobs:
           cores: 4
           ram-size: 3072M
           emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
-          disable-animations: true
+          disable-animations: false
           script: python3 -u .github/acceptance/home-magnifying-glass.py
       - uses: actions/upload-artifact@v4
         if: always()
