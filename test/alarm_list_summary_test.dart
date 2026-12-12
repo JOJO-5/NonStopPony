@@ -520,6 +520,12 @@ void main() {
       final selection = find.byType(GlassSelection);
       expect(tester.getCenter(selection).dx, closeTo(center, 1));
       expect(tester.widget<GlassSelection>(selection).flow, 0);
+      // The existing InkWell splash can still be running. Check the position
+      // again during the window where the dock lens would normally travel.
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getCenter(selection).dx, closeTo(center, 1));
+      expect(tester.widget<GlassSelection>(selection).flow, 0);
+      await tester.pumpAndSettle();
       expect(tester.hasRunningAnimations, isFalse);
       expect(find.text('精确闹钟权限'), findsOneWidget);
       expect(tester.element(find.byType(HomeGlassBackground)), same(glass));
