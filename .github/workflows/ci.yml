@@ -6,18 +6,56 @@ on:
     tags: [ 'v*' ]
   pull_request:
     branches: [ master, main ]
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Full commit SHA already on the default branch"
+        type: string
+        required: true
+      release_tag:
+        description: "Version tag matching pubspec.yaml (for example v2.0.10+2012)"
+        type: string
+        required: true
+      publish:
+        description: "Publish to GitHub Releases (off = verify the signed build only)"
+        type: boolean
+        default: false
 
 
-# Required so softprops/action-gh-release can create Releases + upload APK/AAB.
-# Without this, the default read-only GITHUB_TOKEN fails the upload step.
 permissions:
-  contents: write
+  contents: read
 jobs:
   test:
     name: Test & Analyze
     runs-on: ubuntu-24.04
+    outputs:
+      release_sha: ${{ steps.target.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+          persist-credentials: false
+
+      - name: Validate manual release target
+        if: github.event_name == 'workflow_dispatch'
+        id: target
+        env:
+          RELEASE_SHA: ${{ inputs.commit_sha }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "$DEFAULT_REF" ]]
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
+          git cat-file -e "$RELEASE_SHA^{commit}"
+          git log --first-parent --format=%H "$GITHUB_SHA" > "$RUNNER_TEMP/default-history"
+          grep -Fxq "$RELEASE_SHA" "$RUNNER_TEMP/default-history"
+          git show "$RELEASE_SHA:pubspec.yaml" > "$RUNNER_TEMP/release-pubspec"
+          VERSION=$(awk '$1 == "version:" {print $2}' "$RUNNER_TEMP/release-pubspec")
+          [[ "v$VERSION" == "$RELEASE_TAG" ]]
+          git checkout --detach "$RELEASE_SHA"
+          echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
       
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -37,6 +75,7 @@ jobs:
         run: flutter test
 
   build-android:
+    if: github.event_name != 'workflow_dispatch'
     name: Build Android (Release APK)
     runs-on: ubuntu-24.04
     needs: test
@@ -103,6 +142,7 @@ jobs:
             build/app/outputs/flutter-apk/app-x86_64-release.apk
 
   build-web:
+    if: github.event_name != 'workflow_dispatch'
     name: Build Web
     runs-on: ubuntu-24.04
     needs: test
@@ -133,9 +173,20 @@ jobs:
     name: Release Android (Signed APK)
     runs-on: ubuntu-24.04
     needs: [test, build-android]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      ${{ always() && !cancelled() && needs.test.result == 'success' &&
+          ((startsWith(github.ref, 'refs/tags/v') && needs.build-android.result == 'success') ||
+           (github.event_name == 'workflow_dispatch' && needs.test.outputs.release_sha != '')) }}
+    permissions:
+      contents: write
+    concurrency:
+      group: nonstoppony-official-android-release
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.test.outputs.release_sha || github.sha }}
+          persist-credentials: false
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -186,7 +237,43 @@ jobs:
       - name: Build App Bundle
         run: flutter build appbundle --release --obfuscate --split-debug-info=build/debug-info
 
+      - name: Verify release files and APK certificates
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="build/app/outputs/flutter-apk/app-$abi-release.apk"
+            "$tools/apksigner" verify --print-certs "$apk"
+            sha256sum "$apk"
+          done
+          test -s build/app/outputs/bundle/release/app-release.aab
+
+      - name: Publish the requested version
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_SHA: ${{ needs.test.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+          # Create the exact tag first. If the tag already exists, allow only the
+          # same lightweight tag (for example after a failed upload). Never move tags.
+          ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG"
+          if existing=$(gh api "$ref" --jq '.object.sha'); then
+            [[ "$existing" == "$RELEASE_SHA" ]]
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$RELEASE_TAG" -f sha="$RELEASE_SHA" --silent
+          fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes \
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+            build/app/outputs/flutter-apk/app-x86_64-release.apk \
+            build/app/outputs/bundle/release/app-release.aab
+
       - name: Upload to GitHub Release
+        if: github.event_name != 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           files: |
