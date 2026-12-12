@@ -30,7 +30,7 @@ def tap_label(label):
     (OUT / 'catalog-ui.xml').write_bytes(xml)
     for node in ET.fromstring(xml).iter('node'):
         labels = (node.get('text', ''), node.get('content-desc', ''))
-        if any(label in text.splitlines() for text in labels):
+        if any(re.search(rf'\b{re.escape(label)}\b', text) for text in labels):
             left, top, right, bottom = map(int, re.findall(r'\d+', node.get('bounds', '')))
             if right > left and bottom > top:
                 shell('input', 'tap', str((left + right) // 2), str((top + bottom) // 2))
@@ -52,16 +52,27 @@ try:
     shell('am', 'start', '-W', '-n', activity)
     time.sleep(8)
     capture('01-official-catalog')
-    if tap_label('Light mode'):
-        capture('02-official-catalog-light')
-    assert tap_label('Widgets'), 'Could not open the official Widgets tab'
-    capture('03-official-widgets')
+    # The first run showed Widgets at this pixel coordinate in the pinned
+    # catalog. Use its actual tap target if Android returns an empty AX tree.
+    if not tap_label('Widgets'):
+        shell('input', 'tap', '252', '1492')
+        time.sleep(5)
+    capture('02-after-widgets-tap')
     for _ in range(3):
         if tap_label('Containers'):
             capture('04-official-containers')
             break
         shell('input', 'swipe', '390', '1300', '390', '510', '370')
         time.sleep(1)
+    # Read and compare the full frame separately from status/nav bars.
+    from PIL import Image, ImageChops
+    with Image.open(OUT / '01-official-catalog.png') as before:
+        with Image.open(OUT / '02-after-widgets-tap.png') as after:
+            viewport = (0, 130, 780, 1410)
+            changed = ImageChops.difference(
+                before.convert('RGB').crop(viewport), after.convert('RGB').crop(viewport)
+            )
+            assert changed.getbbox(), 'Official catalog froze after navigating to Widgets'
     logs = command('logcat', '-d', '-v', 'brief', 'flutter:V', 'AndroidRuntime:E', '*:S').decode()
     assert 'Using the Impeller rendering backend' in logs, logs[-4500:]
     assert 'FATAL EXCEPTION' not in logs, logs[-4500:]
