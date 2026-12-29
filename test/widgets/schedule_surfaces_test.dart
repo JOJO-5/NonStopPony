@@ -61,6 +61,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('当前周'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('当前周'));
+    await tester.pumpAndSettle();
     final single = autoWeekType(DateTime.now()) == WeekType.single;
     final automatic = single ? '单休周' : '双休周';
     final other = single ? '双休周' : '单休周';

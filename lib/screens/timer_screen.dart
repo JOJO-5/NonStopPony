@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/timer_provider.dart';
 import '../widgets/timer_picker.dart';
+import '../widgets/glass_controls.dart';
 import '../widgets/timer_presets.dart';
 import '../widgets/dial_interface.dart';
 import 'timer_fullscreen_screen.dart';
@@ -18,6 +19,7 @@ class TimerScreen extends StatefulWidget {
 
 class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   Duration _pickedDuration = const Duration(minutes: 5);
+  int _presetRevision = 0;
   bool _hasPlayedFinishSound = false;
 
   @override
@@ -78,32 +80,18 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DialPlate(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '设定时长',
-                style: TextStyle(color: kDialMark, fontWeight: FontWeight.w700),
-              ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: DialReadout('$hours:$minutes:$seconds', size: 34),
-              ),
-              const SizedBox(height: kSpace3),
-              const Text('小时 / 分钟 / 秒', style: TextStyle(color: kDialLight)),
-            ],
+        Semantics(
+          container: true,
+          label: '设定时长',
+          value: '$hours:$minutes:$seconds',
+          child: TimerPicker(
+            key: ValueKey(_presetRevision),
+            initial: _pickedDuration,
+            onChanged: (d) {
+              setState(() => _pickedDuration = d);
+              provider.setDuration(d.inSeconds);
+            },
           ),
-        ),
-        const SizedBox(height: kSpace4),
-        TimerPicker(
-          key: ValueKey(_pickedDuration),
-          initial: _pickedDuration,
-          onChanged: (d) {
-            setState(() => _pickedDuration = d);
-            provider.setDuration(d.inSeconds);
-          },
         ),
         const SizedBox(height: kSpace4),
         Semantics(
@@ -121,12 +109,13 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         TimerPresets(
           currentDuration: _pickedDuration,
           onSelected: (d) {
+            _presetRevision++;
             setState(() => _pickedDuration = d);
             provider.setDuration(d.inSeconds);
           },
         ),
         const SizedBox(height: kSpace5),
-        DialAction(
+        GlassAction(
           label: '开始计时',
           icon: Icons.play_arrow_rounded,
           onPressed: () {

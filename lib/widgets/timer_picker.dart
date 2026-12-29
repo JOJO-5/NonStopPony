@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 import 'content_surface.dart';
+import 'glass_controls.dart';
 
 /// Three-wheel HH : MM : SS picker for timer duration, styled like the alarm
 /// time picker with magnifier + looping for a smooth feel.
@@ -70,84 +71,74 @@ class _TimerPickerState extends State<TimerPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final bandHeight = _wheelExtent(context) * _magnification;
-    final contrast = MediaQuery.highContrastOf(context);
-    return Container(
-      height: 190,
-      decoration: contentSurfaceDecoration(
-        context,
-        radius: kRadiusLg,
-        borderWidth: 1,
-        fallbackBorder: contrast ? kBrandTextSecondary : kBrandOutlineVariant,
-      ).copyWith(boxShadow: kShadowSoft),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Paint the optical edge and selection behind all three wheels.
-          // Each picker retains its own scrolling and magnification.
-          Positioned(
-            left: kSpace2,
-            right: kSpace2,
-            height: bandHeight,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: kWheelMint.withValues(alpha: contrast ? 0.20 : 0.36),
-                borderRadius: BorderRadius.circular(kRadiusSm),
-                border: Border.all(
-                  color: contrast ? kBrandCopperDeep : const Color(0x6691C3BE),
-                ),
+    return GlassPanel(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                for (final name in ['小时', '分钟', '秒'])
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: kBrandTextPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            TimeLens(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Wheel(
+                      controller: _hourController,
+                      itemCount: 100,
+                      label: (i) => i.toString().padLeft(2, '0'),
+                      onChanged: (i) {
+                        _hours = i;
+                        _emit();
+                      },
+                    ),
+                  ),
+                  _Colon(),
+                  Expanded(
+                    child: _Wheel(
+                      controller: _minuteController,
+                      itemCount: 60,
+                      label: (i) => i.toString().padLeft(2, '0'),
+                      onChanged: (i) {
+                        _minutes = i;
+                        _emit();
+                      },
+                    ),
+                  ),
+                  _Colon(),
+                  Expanded(
+                    child: _Wheel(
+                      controller: _secondController,
+                      itemCount: 60,
+                      label: (i) => i.toString().padLeft(2, '0'),
+                      onChanged: (i) {
+                        _seconds = i;
+                        _emit();
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: _Wheel(
-                  controller: _hourController,
-                  itemCount: 100,
-                  label: (i) => i.toString().padLeft(2, '0'),
-                  onChanged: (i) {
-                    _hours = i;
-                    _emit();
-                  },
-                ),
-              ),
-              _Colon(),
-              Expanded(
-                child: _Wheel(
-                  controller: _minuteController,
-                  itemCount: 60,
-                  label: (i) => i.toString().padLeft(2, '0'),
-                  onChanged: (i) {
-                    _minutes = i;
-                    _emit();
-                  },
-                ),
-              ),
-              _Colon(),
-              Expanded(
-                child: _Wheel(
-                  controller: _secondController,
-                  itemCount: 60,
-                  label: (i) => i.toString().padLeft(2, '0'),
-                  onChanged: (i) {
-                    _seconds = i;
-                    _emit();
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
-
-const _magnification = 1.15;
-
-double _wheelExtent(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(22) * 1.2 + 16;
 
 class _Colon extends StatelessWidget {
   @override
@@ -186,25 +177,28 @@ class _Wheel extends StatelessWidget {
       onNotification: (_) => true,
       child: CupertinoPicker(
         scrollController: controller,
-        itemExtent: _wheelExtent(context),
-        diameterRatio: 1.2,
+        itemExtent: wheelExtent(context),
+        diameterRatio: 1.65,
         squeeze: 1.0,
         useMagnifier: true,
-        magnification: _magnification,
+        magnification: wheelZoom,
         offAxisFraction: 0.0,
         looping: true,
         selectionOverlay: null,
         onSelectedItemChanged: onChanged,
         children: List<Widget>.generate(itemCount, (index) {
           return Center(
-            child: Text(
-              label(index),
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w500,
-                color: kBrandTextPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                letterSpacing: -0.5,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label(index),
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w500,
+                  color: kBrandTextPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  letterSpacing: -0.5,
+                ),
               ),
             ),
           );

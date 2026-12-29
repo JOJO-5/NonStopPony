@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -219,6 +220,47 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Saturday wheel keeps edits across collapse and save', (
+    tester,
+  ) async {
+    final provider = FakeAlarmProvider()
+      ..value = [
+        AlarmInfo.create(
+          id: 1,
+          hour: 7,
+          minute: 30,
+          repeatType: RepeatType.singleRest,
+          saturdayHour: 8,
+          saturdayMinute: 30,
+        ),
+      ];
+    await pumpNarrowHome(tester, provider: provider);
+    await tester.ensureVisible(find.byType(AlarmTile));
+    await tester.tap(find.byType(AlarmTile));
+    await tester.pumpAndSettle();
+    Future<void> expand() async {
+      final title = find.text('周六时间');
+      await tester.ensureVisible(title);
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+    }
+
+    await expand();
+    FixedExtentScrollController minutes() => tester
+        .widget<CupertinoPicker>(find.byType(CupertinoPicker).last)
+        .scrollController!;
+    minutes().jumpToItem(45);
+    await tester.pumpAndSettle();
+    await expand();
+    expect(find.text('08:45'), findsOneWidget);
+    await expand();
+    expect(minutes().selectedItem, 45);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(provider.updated?.saturdayMinute, 45);
+    expect(provider.updated?.minute, 30);
+    expect(provider.updated?.repeatType, RepeatType.singleRest);
+  });
   testWidgets(
     'Android readouts stay outside the overscroll filter',
     (tester) async {
@@ -485,6 +527,10 @@ void main() {
         expect(find.byType(AddEditAlarmScreen), findsOneWidget);
         expect(tester.takeException(), isNull);
 
+        await tester.ensureVisible(find.text('重复'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('重复'));
+        await tester.pumpAndSettle();
         final picker = find.byType(RepeatPicker);
         final workdays = find.descendant(
           of: picker,
@@ -661,7 +707,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(preset);
     await tester.pumpAndSettle();
-    expect(find.text('00:01:00'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.value == '00:01:00',
+      ),
+      findsOneWidget,
+    );
 
     await openTab('秒表');
     expect(find.byType(DialPlate), findsOneWidget);

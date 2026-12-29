@@ -68,10 +68,12 @@ class TimerPresets extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             foregroundColor: ink,
             backgroundColor: matches ? const Color(0xFFC6EEE4) : surface,
-            side: BorderSide(
-              color: matches || highContrast ? ink : const Color(0xE6FFFFFF),
-              width: matches ? 2 : 1,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
+            side: highContrast
+                ? BorderSide(color: ink, width: matches ? 2 : 1)
+                : BorderSide.none,
             minimumSize: const Size(48, 48),
             padding: const EdgeInsets.all(kSpace2),
             animationDuration: MediaQuery.disableAnimationsOf(context)

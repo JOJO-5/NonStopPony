@@ -77,6 +77,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: CircularProgressIndicator(color: kBrandCopper),
               );
             }
+            final now = DateTime.now();
             return SingleChildScrollView(
               key: const PageStorageKey<String>('settings-scroll'),
               padding: kDialScreenPadding,
@@ -85,24 +86,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   const DialHeading('闹钟设置'),
                   const SizedBox(height: kSpace4),
-                  _buildPermissionSection(context),
-                  const SizedBox(height: kSpace4),
-                  _buildRingtoneSection(context),
-                  const SizedBox(height: kSpace4),
+                  if (defaultTargetPlatform == TargetPlatform.android) ...[
+                    const _Card(
+                      title: '响铃权限',
+                      child: ExactAlarmPermissionTile(),
+                    ),
+                    const SizedBox(height: kSpace3),
+                  ],
                   _Card(
-                    title: '日程与节假日',
+                    title: '常用设置',
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildWeekTypeSection(context, provider),
-                        const SizedBox(height: kSpace3),
+                        _buildRingtoneSection(context),
                         const _Divider(),
-                        const SizedBox(height: kSpace3),
-                        _buildHolidaySection(context),
+                        _Details(
+                          icon: Icons.calendar_today_outlined,
+                          label: '当前周',
+                          value:
+                              provider.resolveWeekType(
+                                    now.year,
+                                    now.month,
+                                    ((now.day - 1) ~/ 7) + 1,
+                                  ) ==
+                                  WeekType.single
+                              ? '单休'
+                              : '双休',
+                          child: _buildWeekTypeSection(context, provider),
+                        ),
+                        const _Divider(),
+                        _Details(
+                          icon: Icons.event_note_outlined,
+                          label: '节假日管理',
+                          child: _buildHolidaySection(context),
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: kSpace4),
+                  const SizedBox(height: kSpace3),
                   if (motion != null) ...[
                     _Card(
                       title: '外观',
@@ -111,9 +131,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           if (WaterMotion.supported) ...[
                             _SwitchTile(
                               label: '重力水纹',
-                              subtitle: paused
-                                  ? '已按系统辅助功能设置暂停'
-                                  : '倾斜手机时，水纹随之起伏',
+                              icon: Icons.waves_rounded,
+                              subtitle: paused ? '已按系统辅助功能设置暂停' : null,
                               value: motion.enabled,
                               onChanged: motion.setEnabled,
                             ),
@@ -121,18 +140,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                           _SwitchTile(
                             label: '流水动效',
-                            subtitle: paused ? '已按系统辅助功能设置暂停' : '手机静止时，水纹也缓缓流动',
+                            icon: Icons.play_circle_outline,
+                            subtitle: paused ? '已按系统辅助功能设置暂停' : null,
                             value: motion.flow,
                             onChanged: motion.setFlow,
                           ),
                           const _Divider(),
                           _SwitchTile(
                             label: '随时间变色',
+                            icon: Icons.tonality,
                             subtitle: MediaQuery.highContrastOf(context)
                                 ? '高对比度模式下暂停'
-                                : motion.followTime
-                                ? '按本地时间渐变晨光、冰蓝、晚霞和月光'
-                                : '固定使用冰蓝色',
+                                : null,
                             value: motion.followTime,
                             onChanged: motion.setFollowTime,
                           ),
@@ -141,20 +160,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: kSpace4),
                   ],
-                  _buildTroubleshootingSection(context),
-                  const SizedBox(height: kSpace4),
-                  if (!kIsWeb &&
-                      defaultTargetPlatform == TargetPlatform.android) ...[
-                    const _Card(
-                      title: '应用更新',
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: ReleaseUpdatePanel(),
-                      ),
+                  _Card(
+                    title: '其他',
+                    child: Column(
+                      children: [
+                        _buildTroubleshootingSection(context),
+                        if (!kIsWeb &&
+                            defaultTargetPlatform ==
+                                TargetPlatform.android) ...[
+                          const _Divider(),
+                          const _Details(
+                            icon: Icons.system_update_alt,
+                            label: '应用更新',
+                            keepAlive: true,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: ReleaseUpdatePanel(),
+                            ),
+                          ),
+                        ],
+                        const _Divider(),
+                        _buildAboutSection(context),
+                      ],
                     ),
-                    const SizedBox(height: kSpace4),
-                  ],
-                  _buildAboutSection(context),
+                  ),
                 ],
               ),
             );
@@ -165,21 +194,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildTroubleshootingSection(BuildContext context) {
-    return _Card(
-      child: ExpansionTile(
-        key: const PageStorageKey<String>('settings-troubleshooting'),
-        tilePadding: EdgeInsets.zero,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        childrenPadding: const EdgeInsets.only(top: kSpace2),
-        leading: const Icon(Icons.help_outline_rounded, color: kBrandCopper),
-        title: const _SettingsTitle('响铃排障'),
-        subtitle: const Wrap(
-          spacing: kSpace2,
-          children: [Text('通知测试'), Text('HyperOS'), Text('锁屏设置')],
-        ),
-        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+    return _Details(
+      icon: Icons.build_outlined,
+      label: '响铃排障',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _buildPermissionSection(context),
+          const _Divider(),
           _buildDiagnosticSection(context),
           const SizedBox(height: kSpace3),
           const _Divider(),
@@ -214,7 +236,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final source = hasOverride ? '手动设置' : '联动调整';
 
     return _SettingsSection(
-      title: '当前周',
+      title: '本周排班',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -379,78 +401,83 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ? '${_ringtoneTitle.substring(0, 12)}…'
         : _ringtoneTitle;
 
-    return _Card(
-      title: '铃声与提醒',
-      child: Column(
-        children: [
-          _RowTile(
-            label: '默认铃声',
-            subtitle: subtitle,
-            trailing: const Icon(
-              Icons.chevron_right,
-              color: kBrandOutline,
-              size: 18,
-            ),
-            onTap: () async {
-              final result = await Navigator.push<RingtoneSelection>(
-                context,
-                PageRouteBuilder(
-                  opaque: true,
-                  pageBuilder: (_, _, _) => RingtonePickerScreen(
-                    currentRingtone: _ringtoneUri,
-                    currentRingtoneTitle: _ringtoneTitle,
-                  ),
-                  transitionsBuilder: (_, animation, _, child) =>
-                      FadeTransition(opacity: animation, child: child),
-                  transitionDuration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : kMotionBase,
+    return Column(
+      children: [
+        _RowTile(
+          label: '默认铃声',
+          subtitle: subtitle,
+          trailing: const Icon(
+            Icons.chevron_right,
+            color: kBrandOutline,
+            size: 18,
+          ),
+          onTap: () async {
+            final result = await Navigator.push<RingtoneSelection>(
+              context,
+              PageRouteBuilder(
+                opaque: true,
+                pageBuilder: (_, _, _) => RingtonePickerScreen(
+                  currentRingtone: _ringtoneUri,
+                  currentRingtoneTitle: _ringtoneTitle,
                 ),
+                transitionsBuilder: (_, animation, _, child) =>
+                    FadeTransition(opacity: animation, child: child),
+                transitionDuration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : kMotionBase,
+              ),
+            );
+            if (result != null && mounted) {
+              await SettingsPreferencesService.setRingtone(
+                result.uri,
+                result.title,
               );
-              if (result != null && mounted) {
-                await SettingsPreferencesService.setRingtone(
-                  result.uri,
-                  result.title,
+              setState(() {
+                _ringtoneUri = result.uri;
+                _ringtoneTitle = result.title;
+              });
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('默认铃声已设为「${result.title}」'),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 2),
+                    backgroundColor: kSemanticSuccess,
+                  ),
                 );
-                setState(() {
-                  _ringtoneUri = result.uri;
-                  _ringtoneTitle = result.title;
-                });
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('默认铃声已设为「${result.title}」'),
-                      behavior: SnackBarBehavior.floating,
-                      duration: const Duration(seconds: 2),
-                      backgroundColor: kSemanticSuccess,
-                    ),
-                  );
-                }
               }
-            },
+            }
+          },
+        ),
+        const _Divider(),
+        _Details(
+          icon: Icons.tune,
+          label: '响铃偏好',
+          child: Column(
+            children: [
+              _SwitchTile(
+                label: '渐强',
+                subtitle: '闹钟响起时逐渐增大音量',
+                value: _volumeRamp,
+                onChanged: (v) => setState(() => _volumeRamp = v),
+              ),
+              const _Divider(),
+              _SwitchTile(
+                label: '震动',
+                value: _vibration,
+                onChanged: (v) => setState(() => _vibration = v),
+              ),
+              const _Divider(),
+              _SwitchTile(
+                label: '夜间模式',
+                subtitle: '23:00–07:00 静音',
+                value: _nightMode,
+                onChanged: (v) => setState(() => _nightMode = v),
+              ),
+            ],
           ),
-          const _Divider(),
-          _SwitchTile(
-            label: '渐强',
-            subtitle: '闹钟响起时逐渐增大音量',
-            value: _volumeRamp,
-            onChanged: (v) => setState(() => _volumeRamp = v),
-          ),
-          const _Divider(),
-          _SwitchTile(
-            label: '震动',
-            value: _vibration,
-            onChanged: (v) => setState(() => _vibration = v),
-          ),
-          const _Divider(),
-          _SwitchTile(
-            label: '夜间模式',
-            subtitle: '23:00–07:00 静音',
-            value: _nightMode,
-            onChanged: (v) => setState(() => _nightMode = v),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -501,55 +528,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ── Permission status ────────────────────────────────────────────────
 
   Widget _buildPermissionSection(BuildContext context) {
-    return _Card(
-      title: '响铃权限',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (defaultTargetPlatform == TargetPlatform.android) ...[
-            const SizedBox(
-              width: double.infinity,
-              child: ExactAlarmPermissionTile(),
-            ),
-            const _Divider(),
-          ],
-          _PermissionButton(
-            icon: Icons.notifications_rounded,
-            label: '通知权限',
-            desc: '接收闹钟响铃通知',
-            onTap: () async {
-              final plugin = AlarmNotificationService();
-              await plugin.requestAndroidPermissions(includeExactAlarm: false);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('已请求通知权限，请查看系统弹窗'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-          ),
-          const _Divider(),
-          _PermissionButton(
-            icon: Icons.battery_charging_full,
-            label: '忽略电池优化',
-            desc: '避免系统在后台杀死闹钟进程',
-            onTap: () async {
-              final plugin = AlarmNotificationService();
-              await plugin.requestIgnoreBatteryOptimizations();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('已请求电池优化白名单'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _PermissionButton(
+          icon: Icons.notifications_rounded,
+          label: '通知权限',
+          desc: '接收闹钟响铃通知',
+          onTap: () async {
+            final plugin = AlarmNotificationService();
+            await plugin.requestAndroidPermissions(includeExactAlarm: false);
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('已请求通知权限，请查看系统弹窗'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          },
+        ),
+        const _Divider(),
+        _PermissionButton(
+          icon: Icons.battery_charging_full,
+          label: '忽略电池优化',
+          desc: '避免系统在后台杀死闹钟进程',
+          onTap: () async {
+            final plugin = AlarmNotificationService();
+            await plugin.requestIgnoreBatteryOptimizations();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('已请求电池优化白名单'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          },
+        ),
+      ],
     );
   }
 
@@ -659,60 +676,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ── About ──────────────────────────────────────────────────────────────
 
   Widget _buildAboutSection(BuildContext context) {
-    return _Card(
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            PageRouteBuilder(
-              opaque: true,
-              pageBuilder: (_, _, _) => const AboutScreen(),
-              transitionsBuilder: (_, animation, _, child) =>
-                  FadeTransition(opacity: animation, child: child),
-              transitionDuration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : kMotionBase,
-            ),
-          );
-        },
-        borderRadius: BorderRadius.circular(kRadiusMd),
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          PageRouteBuilder(
+            opaque: true,
+            pageBuilder: (_, _, _) => const AboutScreen(),
+            transitionsBuilder: (_, animation, _, child) =>
+                FadeTransition(opacity: animation, child: child),
+            transitionDuration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : kMotionBase,
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(kRadiusMd),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
         child: Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: kBrandCopper.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(kRadiusMd),
-              ),
-              child: const Icon(
-                Icons.alarm_on_rounded,
-                color: kBrandCopper,
-                size: 26,
-              ),
+            const Icon(Icons.info_outline, color: kBrandCopper),
+            const SizedBox(width: 12),
+            const Expanded(child: Text('关于战马闹钟')),
+            const Text(
+              kAppVersion,
+              style: TextStyle(color: kBrandTextSecondary),
             ),
-            const SizedBox(width: kSpace3),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '关于战马闹钟',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: kBrandTextPrimary,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    kAppVersion,
-                    style: TextStyle(fontSize: 12, color: kBrandTextSecondary),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: kBrandOutline, size: 18),
+            const Icon(Icons.chevron_right, color: kBrandTextSecondary),
           ],
         ),
       ),
@@ -720,6 +711,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+class _Details extends StatelessWidget {
+  const _Details({
+    this.keepAlive = false,
+    required this.label,
+    required this.icon,
+    required this.child,
+    this.value,
+  });
+  final String label;
+  final IconData icon;
+  final Widget child;
+  final String? value;
+  final bool keepAlive;
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    key: PageStorageKey(label),
+    maintainState: keepAlive,
+    tilePadding: EdgeInsets.zero,
+    shape: const Border(),
+    collapsedShape: const Border(),
+    leading: Icon(icon, color: kBrandCopper, size: 22),
+    title: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 15, color: kBrandTextPrimary),
+        ),
+        if (value != null)
+          Text(
+            value!,
+            style: const TextStyle(fontSize: 14, color: kBrandTextSecondary),
+          ),
+      ],
+    ),
+
+    childrenPadding: const EdgeInsets.only(bottom: 10),
+    children: [child],
+  );
+}
 // ── Shared widgets ──────────────────────────────────────────────────────────
 
 class _Card extends StatelessWidget {
@@ -729,27 +760,24 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: kSpace4,
-        vertical: kSpace3,
-      ),
-      decoration: contentSurfaceDecoration(
-        context,
-        radius: kRadiusLg,
-        borderWidth: 0.5,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (title case final title?) ...[
-            _SettingsTitle(title),
-            const SizedBox(height: kSpace2),
-          ],
-          child,
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 6, bottom: 6),
+            child: _SettingsTitle(title!),
+          ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          decoration: contentSurfaceDecoration(
+            context,
+            radius: 18,
+            borderWidth: .5,
+          ),
+          child: child,
+        ),
+      ],
     );
   }
 }
@@ -821,6 +849,12 @@ class _RowTile extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            const Icon(
+              Icons.music_note_outlined,
+              size: 22,
+              color: kBrandCopper,
+            ),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -852,11 +886,13 @@ class _RowTile extends StatelessWidget {
 }
 
 class _SwitchTile extends StatelessWidget {
+  final IconData? icon;
   final String label;
   final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
   const _SwitchTile({
+    this.icon,
     required this.label,
     this.subtitle,
     required this.value,
@@ -868,6 +904,10 @@ class _SwitchTile extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        if (icon != null) ...[
+          Icon(icon, size: 22, color: kBrandCopper),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -898,8 +938,8 @@ class _Divider extends StatelessWidget {
   const _Divider();
   @override
   Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: kSpace1),
-    child: Divider(height: 1, color: kBrandOutlineVariant),
+    padding: EdgeInsets.zero,
+    child: Divider(height: 1, thickness: .6, color: Color(0x66395660)),
   );
 }
 

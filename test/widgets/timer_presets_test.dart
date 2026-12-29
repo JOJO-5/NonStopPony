@@ -212,7 +212,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(matches(), [value]);
       final minutes = value.toString().padLeft(2, '0');
-      expect(find.text('00:$minutes:00'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.value == '00:$minutes:00',
+        ),
+        findsOneWidget,
+      );
       expect(controllers().map((c) => c.selectedItem), [0, value, 0]);
       expect(provider.remainingSeconds, value * 60);
       expect(provider.state, TimerState.idle);
@@ -222,7 +227,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(matches(), isEmpty);
     expect(find.byIcon(Icons.check_rounded), findsNothing);
-    expect(find.text('00:07:00'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.value == '00:07:00',
+      ),
+      findsOneWidget,
+    );
     expect(controllers().map((c) => c.selectedItem), [0, 7, 0]);
 
     controllers()[1].jumpToItem(5);
@@ -231,7 +241,12 @@ void main() {
     controllers()[2].jumpToItem(1);
     await tester.pumpAndSettle();
     expect(matches(), isEmpty);
-    expect(find.text('00:05:01'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.value == '00:05:01',
+      ),
+      findsOneWidget,
+    );
     expect(provider.remainingSeconds, 301);
   });
 }

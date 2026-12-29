@@ -8,6 +8,7 @@ import '../providers/alarm_provider.dart';
 import '../widgets/repeat_picker.dart';
 import '../widgets/content_surface.dart';
 import '../widgets/dial_interface.dart';
+import '../widgets/glass_controls.dart';
 import '../screens/ringtone_picker_screen.dart';
 import '../app.dart';
 
@@ -148,321 +149,359 @@ class _AddEditAlarmScreenState extends State<AddEditAlarmScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DialPlate(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          '响铃时间',
-                          style: TextStyle(
-                            color: kDialMark,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        DialReadout(timeStr, size: 42),
-                        const SizedBox(height: kSpace2),
-                        SizedBox(
-                          height: 146,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Semantics(
-                                  label: '小时',
-                                  child: _TimeWheel(
-                                    controller: _hourController,
-                                    itemCount: 24,
-                                    initialValue: _hour,
-                                    onDark: true,
-                                    onSelectedItemChanged: (index) {
-                                      setState(() => _hour = index);
-                                    },
+                  GlassPanel(
+                    child: Semantics(
+                      container: true,
+                      label: '响铃时间',
+                      value: timeStr,
+                      child: TimeLens(
+                        child: Row(
+                          children: [
+                            for (final hours in [true, false]) ...[
+                              if (!hours)
+                                const Text(
+                                  ':',
+                                  style: TextStyle(
+                                    fontSize: 32,
+                                    color: kDialLight,
                                   ),
                                 ),
-                              ),
-                              const Text(
-                                ':',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  color: kDialMark,
-                                ),
-                              ),
                               Expanded(
                                 child: Semantics(
-                                  label: '分钟',
+                                  label: hours ? '小时' : '分钟',
                                   child: _TimeWheel(
-                                    controller: _minuteController,
-                                    itemCount: 60,
-                                    initialValue: _minute,
-                                    onDark: true,
-                                    onSelectedItemChanged: (index) {
-                                      setState(() => _minute = index);
-                                    },
+                                    controller: hours
+                                        ? _hourController
+                                        : _minuteController,
+                                    itemCount: hours ? 24 : 60,
+                                    onSelectedItemChanged: (v) => setState(() {
+                                      if (hours) {
+                                        _hour = v;
+                                      } else {
+                                        _minute = v;
+                                      }
+                                    }),
                                   ),
                                 ),
                               ),
                             ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: kSpace3),
+                  _SectionCard(
+                    child: Column(
+                      children: [
+                        ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          shape: const Border(),
+                          leading: const Icon(Icons.repeat_rounded),
+                          title: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 8,
+                            children: [
+                              const Text('重复'),
+                              Text(
+                                switch (_repeatType) {
+                                  RepeatType.once => '一次性 · 响铃一次',
+                                  RepeatType.daily => '每天',
+                                  RepeatType.singleRest => '单双休',
+                                  RepeatType.doubleRest => '双休',
+                                  RepeatType.weekdays => '工作日',
+                                  RepeatType.weekends => '周末',
+                                  RepeatType.custom => '自定义',
+                                },
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  color: kBrandTextSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          children: [
+                            // Week type dropdown — drives RepeatPicker selection
+                            _WeekTypeDropdown(
+                              value: _repeatType,
+                              onChanged: (type) {
+                                setState(() {
+                                  _repeatType = type;
+                                  // Auto-set selectedDays based on dropdown choice.
+                                  // Each case ends with break to avoid fall-through.
+                                  switch (type) {
+                                    case RepeatType.once:
+                                      _selectedDays = [];
+                                      break;
+                                    case RepeatType.daily:
+                                      _selectedDays = [1, 2, 3, 4, 5, 6, 7];
+                                      break;
+                                    case RepeatType.weekdays:
+                                      _selectedDays = [1, 2, 3, 4, 5];
+                                      break;
+                                    case RepeatType.weekends:
+                                      _selectedDays = [6, 7];
+                                      break;
+                                    case RepeatType.singleRest:
+                                      _selectedDays = [1, 2, 3, 4, 5, 6];
+                                      break;
+                                    case RepeatType.doubleRest:
+                                      _selectedDays = [1, 2, 3, 4, 5];
+                                      break;
+                                    case RepeatType.custom:
+                                      // Keep current selection for custom
+                                      break;
+                                  }
+                                });
+                              },
+                            ),
+                            const SizedBox(height: kSpace3),
+                            RepeatPicker(
+                              selectedDays: _selectedDays,
+                              onChanged: (days) {
+                                setState(() {
+                                  _selectedDays = days;
+                                  // Auto-infer repeatType from selected days
+                                  if (days.isEmpty) {
+                                    _repeatType = RepeatType.once;
+                                  } else if (days.length == 7 &&
+                                      days.every(
+                                        (d) =>
+                                            [1, 2, 3, 4, 5, 6, 7].contains(d),
+                                      )) {
+                                    _repeatType = RepeatType.daily;
+                                  } else if (days.length == 6 &&
+                                      days.every((d) => d >= 1 && d <= 6)) {
+                                    // Mon-Sat selected → singleRest (single-week gets 1 day off)
+                                    _repeatType = RepeatType.singleRest;
+                                  } else if (days.length == 5 &&
+                                      days.every((d) => d >= 1 && d <= 5)) {
+                                    // Mon-Fri → could be weekdays or doubleRest
+                                    // Prefer doubleRest as it's the more common alarm pattern
+                                    _repeatType = RepeatType.doubleRest;
+                                  } else if (days.length == 2 &&
+                                      days.contains(6) &&
+                                      days.contains(7)) {
+                                    _repeatType = RepeatType.weekends;
+                                  } else {
+                                    _repeatType = RepeatType.custom;
+                                  }
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                        if (_repeatType == RepeatType.singleRest) ...[
+                          const Divider(
+                            height: 1,
+                            thickness: .7,
+                            color: Color(0x99FFFFFF),
+                          ),
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            shape: const Border(),
+                            maintainState: true,
+                            leading: const Icon(Icons.calendar_today_outlined),
+                            title: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              spacing: 8,
+                              children: [
+                                const Text('周六时间'),
+                                Text(
+                                  '${_saturdayHour.toString().padLeft(2, "0")}:${_saturdayMinute.toString().padLeft(2, "0")}',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: kBrandTextSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            children: [
+                              TimeLens(
+                                compact: true,
+                                child: Row(
+                                  children: [
+                                    for (final hours in [true, false]) ...[
+                                      if (!hours)
+                                        const Text(
+                                          ':',
+                                          style: TextStyle(
+                                            fontSize: 32,
+                                            color: kDialLight,
+                                          ),
+                                        ),
+                                      Expanded(
+                                        child: Semantics(
+                                          label: hours ? '小时' : '分钟',
+                                          child: _TimeWheel(
+                                            controller: hours
+                                                ? _satHourController
+                                                : _satMinuteController,
+                                            itemCount: hours ? 24 : 60,
+                                            onSelectedItemChanged: (v) =>
+                                                setState(() {
+                                                  if (hours) {
+                                                    _saturdayHour = v;
+                                                  } else {
+                                                    _saturdayMinute = v;
+                                                  }
+                                                }),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const Divider(
+                          height: 1,
+                          thickness: .7,
+                          color: Color(0x99FFFFFF),
+                        ),
+                        TextField(
+                          controller: _labelController,
+                          decoration: const InputDecoration(
+                            prefixIconConstraints: BoxConstraints(minWidth: 40),
+                            prefixIcon: Padding(
+                              padding: EdgeInsets.only(right: 16),
+                              child: Icon(Icons.sell_outlined),
+                            ),
+                            contentPadding: EdgeInsets.symmetric(vertical: 12),
+                            isDense: true,
+                            hintText:
+                                '\u4f8b\u5982\uff1a\u8d77\u5e8a\u3001\u4e0a\u73ed',
+                            border: InputBorder.none,
+                            hintStyle: TextStyle(
+                              color: kBrandOutline,
+                              fontSize: 15,
+                            ),
+                          ),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            color: kBrandTextPrimary,
                           ),
                         ),
                       ],
                     ),
                   ),
-
                   const SizedBox(height: kSpace3),
-
-                  // ── Saturday time picker (only for singleRest) ──
-                  if (_repeatType == RepeatType.singleRest)
-                    _SectionCard(
-                      child: Column(
-                        children: [
-                          const Text(
-                            '周六起床时间（单休周）',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: kBrandCopper,
-                            ),
-                          ),
-                          const SizedBox(height: kSpace2),
-                          SizedBox(
-                            height: 160,
+                  _SectionCard(
+                    child: Column(
+                      children: [
+                        InkWell(
+                          onTap: _showRingtonePicker,
+                          borderRadius: BorderRadius.circular(kRadiusMd),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
                             child: Row(
                               children: [
-                                Expanded(
-                                  child: _TimeWheel(
-                                    controller: _satHourController,
-                                    itemCount: 24,
-                                    initialValue: _saturdayHour,
-                                    onSelectedItemChanged: (i) =>
-                                        setState(() => _saturdayHour = i),
-                                  ),
+                                const Icon(
+                                  Icons.music_note_outlined,
+                                  color: kBrandTextPrimary,
                                 ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                  ),
+                                const SizedBox(width: 16),
+                                const Expanded(
                                   child: Text(
-                                    ':',
-                                    style: TextStyle(
-                                      fontSize: 36,
-                                      fontWeight: FontWeight.w300,
-                                      color: kBrandCopper,
-                                      height: 1.0,
-                                    ),
+                                    '铃声',
+                                    style: TextStyle(fontSize: 16),
                                   ),
                                 ),
-                                Expanded(
-                                  child: _TimeWheel(
-                                    controller: _satMinuteController,
-                                    itemCount: 60,
-                                    initialValue: _saturdayMinute,
-                                    onSelectedItemChanged: (i) =>
-                                        setState(() => _saturdayMinute = i),
+                                const SizedBox(width: kSpace2),
+                                Flexible(
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          _ringtoneTitle,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            color: kBrandTextSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: kSpace1),
+                                      const Icon(
+                                        Icons.chevron_right,
+                                        color: kBrandOutline,
+                                        size: 18,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-
-                  const SizedBox(height: kSpace3),
-
-                  // ── Repeat picker ───────────────────────────────
-                  _SectionCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const _SectionLabel(label: '\u91cd\u590d'),
-                        const SizedBox(height: kSpace3),
-                        // Week type dropdown — drives RepeatPicker selection
-                        _WeekTypeDropdown(
-                          value: _repeatType,
-                          onChanged: (type) {
-                            setState(() {
-                              _repeatType = type;
-                              // Auto-set selectedDays based on dropdown choice.
-                              // Each case ends with break to avoid fall-through.
-                              switch (type) {
-                                case RepeatType.once:
-                                  _selectedDays = [];
-                                  break;
-                                case RepeatType.daily:
-                                  _selectedDays = [1, 2, 3, 4, 5, 6, 7];
-                                  break;
-                                case RepeatType.weekdays:
-                                  _selectedDays = [1, 2, 3, 4, 5];
-                                  break;
-                                case RepeatType.weekends:
-                                  _selectedDays = [6, 7];
-                                  break;
-                                case RepeatType.singleRest:
-                                  _selectedDays = [1, 2, 3, 4, 5, 6];
-                                  break;
-                                case RepeatType.doubleRest:
-                                  _selectedDays = [1, 2, 3, 4, 5];
-                                  break;
-                                case RepeatType.custom:
-                                  // Keep current selection for custom
-                                  break;
-                              }
-                            });
-                          },
                         ),
-                        const SizedBox(height: kSpace3),
-                        RepeatPicker(
-                          selectedDays: _selectedDays,
-                          onChanged: (days) {
-                            setState(() {
-                              _selectedDays = days;
-                              // Auto-infer repeatType from selected days
-                              if (days.isEmpty) {
-                                _repeatType = RepeatType.once;
-                              } else if (days.length == 7 &&
-                                  days.every(
-                                    (d) => [1, 2, 3, 4, 5, 6, 7].contains(d),
-                                  )) {
-                                _repeatType = RepeatType.daily;
-                              } else if (days.length == 6 &&
-                                  days.every((d) => d >= 1 && d <= 6)) {
-                                // Mon-Sat selected → singleRest (single-week gets 1 day off)
-                                _repeatType = RepeatType.singleRest;
-                              } else if (days.length == 5 &&
-                                  days.every((d) => d >= 1 && d <= 5)) {
-                                // Mon-Fri → could be weekdays or doubleRest
-                                // Prefer doubleRest as it's the more common alarm pattern
-                                _repeatType = RepeatType.doubleRest;
-                              } else if (days.length == 2 &&
-                                  days.contains(6) &&
-                                  days.contains(7)) {
-                                _repeatType = RepeatType.weekends;
-                              } else {
-                                _repeatType = RepeatType.custom;
-                              }
-                            });
-                          },
+                        const Divider(
+                          height: 1,
+                          thickness: .7,
+                          color: Color(0x99FFFFFF),
                         ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: kSpace3),
-
-                  // ── Label ───────────────────────────────────────
-                  _SectionCard(
-                    child: TextField(
-                      controller: _labelController,
-                      decoration: const InputDecoration(
-                        hintText:
-                            '\u4f8b\u5982\uff1a\u8d77\u5e8a\u3001\u4e0a\u73ed',
-                        border: InputBorder.none,
-                        hintStyle: TextStyle(
-                          color: kBrandOutline,
-                          fontSize: 15,
-                        ),
-                      ),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: kBrandTextPrimary,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: kSpace3),
-
-                  // ── Ringtone ────────────────────────────────────
-                  _SectionCard(
-                    child: InkWell(
-                      onTap: _showRingtonePicker,
-                      borderRadius: BorderRadius.circular(kRadiusMd),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: kSpace1),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          shape: const Border(),
+                          leading: const Icon(Icons.task_alt),
+                          title: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 8,
+                            children: [
+                              const Text('关闭任务'),
+                              Text(
+                                switch (_taskType) {
+                                  AlarmTaskType.none => '无',
+                                  AlarmTaskType.math => '算术题',
+                                  AlarmTaskType.sequence => '顺序',
+                                },
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  color: kBrandTextSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
                           children: [
-                            const _SectionLabel(label: '铃声'),
-                            const SizedBox(width: kSpace2),
-                            Flexible(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _ringtone == 'default'
-                                        ? Icons.music_note_rounded
-                                        : Icons.audio_file_rounded,
-                                    size: 16,
-                                    color: kBrandCopper,
-                                  ),
-                                  const SizedBox(width: kSpace1),
-                                  Flexible(
-                                    child: Text(
-                                      _ringtoneTitle,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        color: kBrandTextSecondary,
-                                      ),
+                            Text(
+                              '响铃时需要完成任务才能关闭闹钟',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: kBrandTextSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: kSpace3),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _TaskTypeChip(
+                                    label: '无',
+                                    icon: Icons.alarm_off_rounded,
+                                    selected: _taskType == AlarmTaskType.none,
+                                    onTap: () => setState(
+                                      () => _taskType = AlarmTaskType.none,
                                     ),
                                   ),
-                                  const SizedBox(width: kSpace1),
-                                  const Icon(
-                                    Icons.chevron_right,
-                                    color: kBrandOutline,
-                                    size: 18,
+                                ),
+                                const SizedBox(width: kSpace2),
+                                Expanded(
+                                  child: _TaskTypeChip(
+                                    label: '算术题',
+                                    icon: Icons.calculate_rounded,
+                                    selected: _taskType == AlarmTaskType.math,
+                                    onTap: () => setState(
+                                      () => _taskType = AlarmTaskType.math,
+                                    ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: kSpace6),
-                  // ── Closing task ─────────────────────────────────
-                  _SectionCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const _SectionLabel(label: '关闭任务'),
-                        const SizedBox(height: kSpace2),
-                        Text(
-                          '响铃时需要完成任务才能关闭闹钟',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: kBrandTextSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: kSpace3),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _TaskTypeChip(
-                                label: '无',
-                                icon: Icons.alarm_off_rounded,
-                                selected: _taskType == AlarmTaskType.none,
-                                onTap: () => setState(
-                                  () => _taskType = AlarmTaskType.none,
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: kSpace2),
-                            Expanded(
-                              child: _TaskTypeChip(
-                                label: '算术题',
-                                icon: Icons.calculate_rounded,
-                                selected: _taskType == AlarmTaskType.math,
-                                onTap: () => setState(
-                                  () => _taskType = AlarmTaskType.math,
-                                ),
-                              ),
+                              ],
                             ),
                           ],
                         ),
                       ],
                     ),
                   ),
-
                   const SizedBox(height: kSpace3),
                 ],
               ),
@@ -478,9 +517,9 @@ class _AddEditAlarmScreenState extends State<AddEditAlarmScreen> {
             ),
             child: SizedBox(
               width: double.infinity,
-              child: DialAction(
+              child: GlassAction(
                 label: _saving ? '正在保存…' : '保存',
-                icon: _saving ? Icons.more_horiz : Icons.check,
+
                 onPressed: _saving ? null : _save,
               ),
             ),
@@ -493,47 +532,36 @@ class _AddEditAlarmScreenState extends State<AddEditAlarmScreen> {
 
 // ── Roller wheel picker for hour / minute ─────────────────────────────────
 //
-// Uses a CupertinoPicker with custom builder that highlights the selected item
-// with the brand copper colour and larger font, while dimming surrounding
-// items for a polished, iOS-style roller feel.
-
 class _TimeWheel extends StatelessWidget {
   final FixedExtentScrollController controller;
   final int itemCount;
-  final int initialValue;
-  final bool onDark;
+
   final ValueChanged<int> onSelectedItemChanged;
 
   const _TimeWheel({
     required this.controller,
     required this.itemCount,
-    required this.initialValue,
-    this.onDark = false,
+
     required this.onSelectedItemChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
     return NotificationListener<ScrollNotification>(
       onNotification: (_) => true, // Suppress overscroll glow
       child: CupertinoPicker(
         scrollController: controller,
-        itemExtent: scaler.scale(28) * 1.18 + 12,
-        diameterRatio: 1.2,
+        itemExtent: wheelExtent(context),
+        diameterRatio: 1.65,
         squeeze: 1.0,
         useMagnifier: true,
-        magnification: 1.15,
+        magnification: wheelZoom,
         offAxisFraction: 0.0,
         looping: true,
-        selectionOverlay: CupertinoPickerDefaultSelectionOverlay(
-          background: kWheelMint.withValues(
-            alpha: MediaQuery.highContrastOf(context) ? 0.20 : 0.36,
-          ),
-        ),
+        selectionOverlay: null,
         onSelectedItemChanged: onSelectedItemChanged,
         children: List<Widget>.generate(itemCount, (index) {
-          return _WheelItem(value: index, onDark: onDark);
+          return _WheelItem(value: index);
         }),
       ),
     );
@@ -545,9 +573,8 @@ class _TimeWheel extends StatelessWidget {
 /// distinction between the selected row and its neighbours.
 class _WheelItem extends StatelessWidget {
   final int value;
-  final bool onDark;
 
-  const _WheelItem({required this.value, required this.onDark});
+  const _WheelItem({required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -557,8 +584,8 @@ class _WheelItem extends StatelessWidget {
         style: TextStyle(
           fontSize: 28,
           fontWeight: FontWeight.w500,
-          color: onDark ? kDialLight : kBrandTextPrimary,
-          fontFamily: 'monospace',
+          color: kBrandTextPrimary,
+          fontFeatures: const [FontFeature.tabularFigures()],
           letterSpacing: -0.5,
         ),
       ),
@@ -575,33 +602,13 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(kSpace5),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: contentSurfaceDecoration(
-        context, radius: kRadiusLg, borderWidth: 1,
+        context,
+        radius: 18,
+        borderWidth: .5,
       ),
       child: child,
-    );
-  }
-}
-
-// ── Section label ──────────────────────────────────────────────────────────
-
-class _SectionLabel extends StatelessWidget {
-  final String label;
-  const _SectionLabel({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      header: true,
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w800,
-          color: kBrandCopperDeep,
-        ),
-      ),
     );
   }
 }

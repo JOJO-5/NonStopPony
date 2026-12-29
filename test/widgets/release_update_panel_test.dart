@@ -85,6 +85,9 @@ void main() {
       });
       await tester.pumpWidget(settings());
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('应用更新'));
+      await tester.tap(find.text('应用更新'));
+      await tester.pumpAndSettle();
       await tap(tester, '检查更新');
       expect(calls, ['device']);
       expect(find.text('无法连接 GitHub，请检查网络后重试。'), findsOneWidget);

@@ -46,6 +46,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('节假日管理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('节假日管理'));
+    await tester.pumpAndSettle();
     final button = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, '立即同步节假日数据'),
     );

@@ -153,6 +153,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('响铃排障'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('响铃排障'));
+      await tester.pumpAndSettle();
       final notificationButton = find.ancestor(
         of: find.text('通知权限'),
         matching: find.byType(TextButton),
