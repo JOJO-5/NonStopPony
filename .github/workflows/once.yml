@@ -1,0 +1,35 @@
+name: One-shot release check
+on:
+  push:
+    branches: [verify/once-2016]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          curl --retry 3 -fLsS 'https://github.com/JOJO-5/NonStopPony/releases/download/v2.0.14%2B2016/app-x86_64-release.apk' -o test.apk
+          echo '672bab9444edabe09c21d84c5f1718fe6d7c5616dbb6ccc74da09d7c428e5e22  test.apk' | sha256sum -c -
+      - run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
+        timeout-minutes: 14
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: Nexus 5X
+          cores: 4
+          ram-size: 3072M
+          emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
+          disable-animations: true
+          script: python3 -u .github/acceptance/once-2016.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: once-2016-evidence
+          path: evidence/
