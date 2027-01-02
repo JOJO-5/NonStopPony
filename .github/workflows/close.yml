@@ -1,0 +1,45 @@
+name: Locked ring and dismiss
+on:
+  push:
+    branches: [verify/once-close-r3]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [evening, repeat]
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: once-test-only
+          run-id: 53241207600
+          github-token: ${{ github.token }}
+      - run: sha256sum test.apk
+      - run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
+        timeout-minutes: 14
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: Nexus 5X
+          cores: 4
+          ram-size: 3072M
+          emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
+          disable-animations: true
+          script: python3 -u .github/acceptance/close.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: once-close-${{ matrix.scenario }}
+          path: evidence/
