@@ -1,0 +1,69 @@
+name: Official in-app upgrade and certificates
+on:
+  push:
+    branches: [verify/once-upgrade-r3]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify official release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$tools/apksigner" ]; then sdkmanager 'build-tools;35.0.0'; fi
+          gh api repos/JOJO-5/NonStopPony/releases/latest > latest.json
+          jq -e '.tag_name=="v2.0.15+2017" and .draft==false and .prerelease==false' latest.json
+          for abi in arm64-v8a x86_64; do
+            if [ "$abi" = arm64-v8a ]; then
+              digest=d42a10009176e4b9f43464e4c5f4b24e088706a6ac3acfbd8ccf721077e39e44
+              prior=4016
+            else
+              digest=672bab9444edabe09c21d84c5f1718fe6d7c5616dbb6ccc74da09d7c428e5e22
+              prior=6016
+            fi
+            for variant in baseline candidate; do
+              file="$variant-$abi.apk"
+              code="$prior"; name=2.0.14; tag=v2.0.14%2B2016
+              if [ "$variant" = candidate ]; then
+                code=$((prior+1)); name=2.0.15; tag=v2.0.15%2B2017
+                digest=$(jq -er --arg name "app-$abi-release.apk" '.assets[]|select(.name==$name)|.digest|ltrimstr("sha256:")' latest.json)
+              fi
+              curl -fsSL --retry 3 "https://github.com/JOJO-5/NonStopPony/releases/download/$tag/app-$abi-release.apk" -o "$file"
+              printf '%s  %s\n' "$digest" "$file" | sha256sum -c -
+              sha256sum "$file" | tee -a evidence/sha256.txt
+              "$tools/aapt" dump badging "$file" > "evidence/$variant-$abi.txt"
+              grep -F "package: name='com.example.alarm_clock' versionCode='$code' versionName='$name'" "evidence/$variant-$abi.txt"
+              unzip -Z1 "$file" | grep -Fx "lib/$abi/libflutter.so"
+              "$tools/apksigner" verify --print-certs "$file" | sed -n '/certificate SHA-256 digest:/p' | tee "evidence/$variant-$abi-cert.txt"
+              test -s "evidence/$variant-$abi-cert.txt"
+            done
+            cmp "evidence/baseline-$abi-cert.txt" "evidence/candidate-$abi-cert.txt"
+          done
+          cp baseline-x86_64.apk test.apk
+      - run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
+        timeout-minutes: 73
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: Nexus 5X
+          cores: 4
+          ram-size: 3072M
+          emulator-options: -no-window -gpu off -no-snapshot -no-boot-anim -noaudio -no-metrics
+          disable-animations: true
+          script: python3 -u .github/acceptance/upgrade.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: official-upgrade
+          path: evidence/
