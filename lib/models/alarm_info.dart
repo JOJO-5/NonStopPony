@@ -63,6 +63,9 @@ class AlarmInfo {
 
   final AlarmTaskType taskType;
 
+  /// Read from the existing storage timestamp. Only save/edit/toggle writes it.
+  final int? updatedAtMillis;
+
   AlarmInfo.create({
     this.id,
     required this.hour,
@@ -78,6 +81,7 @@ class AlarmInfo {
     int? saturdayHour,
     int? saturdayMinute,
     this.taskType = AlarmTaskType.none,
+    this.updatedAtMillis,
   })  : weekdays = weekdays ?? [],
         saturdayHour = saturdayHour ?? hour,
         saturdayMinute = saturdayMinute ?? minute;
@@ -97,6 +101,7 @@ class AlarmInfo {
     int? saturdayHour,
     int? saturdayMinute,
     this.taskType = AlarmTaskType.none,
+    this.updatedAtMillis,
   })  : saturdayHour = saturdayHour ?? hour,
         saturdayMinute = saturdayMinute ?? minute;
 
@@ -131,6 +136,7 @@ class AlarmInfo {
 
     return AlarmInfo(
       id: map['id'] as int?,
+      updatedAtMillis: map['updatedAt'] as int?,
       hour: map['hour'] as int,
       minute: map['minute'] as int,
       repeatType: _safeEnum(RepeatType.values, map['repeatType'] as int?, RepeatType.once),
@@ -166,6 +172,7 @@ class AlarmInfo {
   }) {
     return AlarmInfo(
       id: id ?? this.id,
+      updatedAtMillis: updatedAtMillis,
       hour: hour ?? this.hour,
       minute: minute ?? this.minute,
       repeatType: repeatType ?? this.repeatType,

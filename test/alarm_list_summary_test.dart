@@ -443,6 +443,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(provider.alarms, hasLength(1));
+      expect(provider.alarms.single.repeatType, RepeatType.once);
+      expect(provider.alarms.single.weekdays, isEmpty);
+      expect(provider.alarms.single.isEnabled, isTrue);
       final confirmation = find.text('闹钟已保存');
       expect(confirmation.hitTestable(), findsOneWidget);
       final selection = find.byType(GlassSelection);

@@ -17,34 +17,39 @@ void main() {
   });
   group('AlarmSchedulerService', () {
     group('calculateNextTrigger', () {
-      test('once: returns today if time not passed', () async {
-        final alarm = AlarmInfo.create(hour: 23, minute: 59, repeatType: RepeatType.once);
-        final now = DateTime.now();
-
-        final result = await AlarmSchedulerService.calculateNextTrigger(alarm);
-
-        expect(result, isNotNull);
-        expect(result!.year, now.year);
-        expect(result.month, now.month);
-        expect(result.day, now.day);
-        expect(result.hour, 23);
-        expect(result.minute, 59);
+      test('plain once uses the next local minute across New Year', () async {
+        final alarm = AlarmInfo.create(hour: 0, minute: 0);
+        final next = await AlarmSchedulerService.calculateNextTrigger(
+          alarm, from: DateTime(2026, 12, 31, 23, 59, 59),
+        );
+        expect(next, DateTime(2027, 1, 1));
       });
 
-      test('once: returns today if time just passed (within same day tolerance)', () async {
-        final now = DateTime.now();
+      test('once stays anchored after restart and never rolls after firing', () async {
+        final saved = DateTime(2026, 12, 13, 22);
+        final alarm = AlarmInfo.fromMap({
+          ...AlarmInfo.create(hour: 7, minute: 0).toMap(),
+          'updatedAt': saved.millisecondsSinceEpoch,
+        });
+        final due = DateTime(2026, 12, 14, 7);
+        for (final now in [saved, DateTime(2026, 12, 14, 6, 59)]) {
+          expect(await AlarmSchedulerService.calculateNextTrigger(alarm, from: now), due);
+        }
+        for (final now in [due, DateTime(2026, 12, 15)]) {
+          expect(await AlarmSchedulerService.calculateNextTrigger(alarm, from: now), isNull);
+        }
+        expect(await AlarmSchedulerService.calculateNextTrigger(
+          alarm.copyWith(isEnabled: false), from: saved,
+        ), isNull);
+      });
 
-        // Use a time that's guaranteed to be in the future today
-        final futureAlarm = AlarmInfo.create(
-          hour: now.hour,
-          minute: (now.minute + 1) % 60,
-          repeatType: RepeatType.once,
-        );
-
-        final result = await AlarmSchedulerService.calculateNextTrigger(futureAlarm);
-
-        expect(result, isNotNull);
-        expect(result!.day, now.day);
+      test('once today before the deadline, tomorrow at or after it', () async {
+        final alarm = AlarmInfo.create(hour: 7, minute: 0);
+        for (final minute in [-1, 0, 1]) {
+          final now = DateTime(2026, 12, 14, 7, minute);
+          expect(await AlarmSchedulerService.calculateNextTrigger(alarm, from: now),
+              DateTime(2026, 12, minute < 0 ? 14 : 15, 7));
+        }
       });
 
       test('late Friday delivery preserves the next configured weekday time', () async {
