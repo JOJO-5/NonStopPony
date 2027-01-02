@@ -29,6 +29,19 @@ class AlarmSchedulerService {
   }) async {
     final effectiveOverrides = overrides ?? [];
     final now = from ?? DateTime.now();
+    // The ordinary editor stores no weekdays. An explicit one-shot also
+    // applies on holidays. Anchor it to the last user action, never a reload:
+    // a worker starting after delivery must not turn it into a daily alarm.
+    if (alarm.repeatType == RepeatType.once && alarm.weekdays.isEmpty) {
+      if (!alarm.isEnabled) return null;
+      final stamp = alarm.updatedAtMillis;
+      final saved = stamp == null ? now : DateTime.fromMillisecondsSinceEpoch(stamp);
+      final target = DateTime(saved.year, saved.month, saved.day, alarm.hour, alarm.minute);
+      final due = target.isAfter(saved)
+          ? target
+          : DateTime(saved.year, saved.month, saved.day + 1, alarm.hour, alarm.minute);
+      return due.isAfter(now) ? due : null;
+    }
     final today = DateTime(now.year, now.month, now.day);
 
     // Today's holiday status (needed for the once / start-day decision)

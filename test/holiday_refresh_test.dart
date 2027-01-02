@@ -148,6 +148,13 @@ void main() {
     expect(result.source, HolidayDataSource.bundled);
     expect(
       await AlarmSchedulerService.calculateNextTrigger(
+        AlarmInfo.create(hour: 7, minute: 30),
+        from: DateTime(2026, 10, 1),
+      ),
+      DateTime(2026, 10, 1, 7, 30),
+    );
+    expect(
+      await AlarmSchedulerService.calculateNextTrigger(
         alarm,
         from: DateTime(2026, 10, 1),
       ),

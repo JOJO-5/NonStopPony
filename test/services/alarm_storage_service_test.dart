@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:alarm_clock/services/alarm_storage_service.dart';
+import 'package:alarm_clock/services/alarm_scheduler_service.dart';
 import 'package:alarm_clock/models/alarm_info.dart';
 
 void main() {
@@ -26,6 +27,35 @@ void main() {
   });
 
   group('AlarmStorageService CRUD', () {
+    test('one-shot edit, reopen, disable, re-enable and delete', () async {
+      final id = await AlarmStorageService.insert(
+        AlarmInfo.create(hour: 7, minute: 0),
+      );
+      final first = (await AlarmStorageService.getById(id))!;
+      expect(first.updatedAtMillis, isNotNull);
+      await AlarmStorageService.update(first.copyWith(hour: 8, minute: 25));
+      await AlarmStorageService.close();
+      await AlarmStorageService.init(databasePath: tempDir.path);
+      final edited = (await AlarmStorageService.getAll()).single;
+      final saved = DateTime.fromMillisecondsSinceEpoch(edited.updatedAtMillis!);
+      final due = await AlarmSchedulerService.calculateNextTrigger(
+        edited, from: saved,
+      );
+      expect(due, isNotNull);
+      expect((due!.hour, due.minute), (8, 25));
+      expect(due.isAfter(saved), isTrue);
+      await AlarmStorageService.toggleEnabled(id, false);
+      expect(await AlarmSchedulerService.calculateNextTrigger(
+        (await AlarmStorageService.getById(id))!,
+      ), isNull);
+      await AlarmStorageService.toggleEnabled(id, true);
+      expect(await AlarmSchedulerService.calculateNextTrigger(
+        (await AlarmStorageService.getById(id))!,
+      ), isNotNull);
+      await AlarmStorageService.delete(id);
+      expect(await AlarmStorageService.getAll(), isEmpty);
+    });
+
     test('insert and getAll returns inserted alarm', () async {
       final alarm = AlarmInfo(
         hour: 7,

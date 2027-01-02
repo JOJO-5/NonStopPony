@@ -139,6 +139,7 @@ class BootReceiver : BroadcastReceiver() {
         val ringtone: String?,
         val saturdayHour: Int?,
         val saturdayMinute: Int?,
+        val updatedAt: Long,
     )
 
     private data class WeekOverride(
@@ -170,7 +171,7 @@ class BootReceiver : BroadcastReceiver() {
         val cursor: Cursor? = try {
             db.rawQuery(
                 "SELECT id, hour, minute, repeatType, weekdays, label, " +
-                    "isEnabled, ringtone, saturdayHour, saturdayMinute " +
+                    "isEnabled, ringtone, saturdayHour, saturdayMinute, updatedAt " +
                     "FROM $ALARMS_TABLE WHERE isEnabled = 1",
                 null
             )
@@ -195,6 +196,7 @@ class BootReceiver : BroadcastReceiver() {
                 out.add(
                     AlarmRow(
                         id = c.getInt(idIdx),
+                        updatedAt = c.getLong(c.getColumnIndexOrThrow("updatedAt")),
                         hour = c.getInt(hourIdx),
                         minute = c.getInt(minIdx),
                         repeatType = c.getInt(rptIdx),
@@ -410,7 +412,18 @@ class BootReceiver : BroadcastReceiver() {
 
         val startCal: Calendar = when (alarm.repeatType) {
             REPEAT_ONCE -> {
-                // Mirror Dart: honor weekdays + holiday/makeup for today.
+                // Same local calendar calculation as the Dart scheduler.
+                if (alarm.weekdays.isEmpty()) {
+                    val saved = Calendar.getInstance().apply { timeInMillis = alarm.updatedAt }
+                    val target = alarmTimeForDate(alarm, saved, overrides, makeupSet)
+                    if (!target.after(saved)) {
+                        saved.add(Calendar.DAY_OF_YEAR, 1)
+                        return alarmTimeForDate(alarm, saved, overrides, makeupSet)
+                            .timeInMillis.takeIf { it > from }
+                    }
+                    return target.timeInMillis.takeIf { it > from }
+                }
+                // Legacy weekday-filtered one-shots keep their original rules.
                 val todayRings = shouldRingOnDate(alarm, today, overrides, holidaySet, makeupSet)
                 if (todayRings && now.before(todayAlarmTime)) return todayAlarmTime.timeInMillis
                 return null
